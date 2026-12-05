@@ -3,15 +3,15 @@
 _Last updated: 2026-12-05_
 
 ## Current phase
-**Phase 0: Setup. DONE locally** (committed on `main`). One item is still open: the CI run on
-GitHub, which needs Hatim's private repo URL.
+**Phase 0: Setup. DONE**, pushed to the private repo https://github.com/Hatimkutarwadli/agentpay-guard
+(remote `origin`, branch `main`). The first GitHub Actions run needs checking: Claude can't read a
+private repo's Actions without `gh` or a token, so Hatim checks the Actions tab.
 **Next: Phase 1, Ledger core.** Propose the plan and wait for "go" before writing code.
 
 ## Decisions made (2026-12-05)
 1. **Tooling:** uv + GNU make, both installed via winget (in `%LOCALAPPDATA%\Microsoft\WinGet\Links`).
 2. **Spec fixes:** all 14 review findings folded into SPEC.md. Reasons are in DESIGN.md (S1–S6).
-3. **GitHub:** a **private** repo for now, made public before applying. `gh` isn't installed, so Hatim
-   creates the empty repo on github.com and gives Claude the URL.
+3. **GitHub:** private repo https://github.com/Hatimkutarwadli/agentpay-guard, made public before applying.
 4. **Branch:** `main` (renamed from master).
 5. Postgres host port is **5433**, because a local Windows Postgres service occupies 5432.
 
@@ -20,10 +20,11 @@ GitHub, which needs Hatim's private repo URL.
       with Redis stopped → 503; after restarting Redis → 200 again.
 - [x] `make test` passes locally on Windows (5 tests).
 - [x] The CI steps pass in a clean Linux container (`uv sync --locked`, `make lint`, `make test`).
-- [ ] `make test` passes **in GitHub Actions**. Waiting for the repo URL; then add the remote, push and watch the run.
+- [ ] `make test` passes **in GitHub Actions**. Pushed 2026-12-05; waiting for Hatim to confirm the run is green.
 
 ## Waiting on Hatim
-- The URL of the empty private GitHub repo `agentpay-guard`.
+- Confirm the CI run on the Actions tab is green (or paste the error).
+- Optional: `winget install GitHub.cli` + `gh auth login`, so Claude can watch CI itself.
 
 ## Phase 1 notes (for when it starts)
 - Holds model: hold / settle / release postings (SPEC §5 notes).
