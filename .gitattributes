@@ -1,0 +1,5 @@
+# Store and check out text files with LF line endings on every OS.
+# Windows' default (CRLF) breaks shell scripts and Docker init scripts on Linux.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf

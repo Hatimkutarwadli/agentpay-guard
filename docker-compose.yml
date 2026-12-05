@@ -1,0 +1,33 @@
+services:
+  postgres:
+    # Official Postgres 16 with the pgvector extension available (enabled later, in Phase 7).
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: agentpay
+      POSTGRES_PASSWORD: agentpay
+      POSTGRES_DB: agentpay
+    ports:
+      # Host port 5433, not 5432, so it doesn't clash with a locally installed Postgres.
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs once on first start: creates the separate test database.
+      - ./infra/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentpay -d agentpay"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_HOST_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

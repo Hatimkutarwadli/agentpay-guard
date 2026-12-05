@@ -1,0 +1,20 @@
+"""Application settings, loaded from environment variables (and `.env` in development).
+
+Everything that differs between dev, test, CI and production lives here, never hard-coded.
+"""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    # Commands run from backend/, but .env lives at the repo root next to docker-compose.yml.
+    model_config = SettingsConfigDict(
+        env_file=("../.env", ".env"), env_file_encoding="utf-8", extra="ignore"
+    )
+
+    app_env: str = "dev"
+    database_url: str = "postgresql+asyncpg://agentpay:agentpay@localhost:5433/agentpay"
+    redis_url: str = "redis://localhost:6379/0"
+
+    # How long /health waits for each dependency before reporting it as down (seconds).
+    health_check_timeout_s: float = 2.0
