@@ -12,6 +12,7 @@ dependencies = [
     "alembic>=1.14",
     "pydantic-settings>=2.6",
     "redis>=5.2",
+    "tzdata>=2026.6 ; sys_platform == 'win32'",
 ]
 
 [dependency-groups]
@@ -20,6 +21,7 @@ dev = [
     "pytest-asyncio>=0.24",
     "httpx>=0.28",
     "ruff>=0.8",
+    "hypothesis>=6.170.28",
 ]
 
 [tool.pytest.ini_options]

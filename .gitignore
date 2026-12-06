@@ -22,3 +22,6 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Exported ledger anchors (dev). In deployment they go to a separate git repo.
+backend/anchors/

@@ -1,49 +1,69 @@
 # Progress — read this first in every new session
 
-_Last updated: 2026-12-05_
+_Last updated: 2026-12-06_
 
 ## Current phase
-**Phase 0: Setup. DONE** (CI green on GitHub, confirmed by Hatim 2026-12-05).
+**Phase 1: Ledger core. DONE** (committed and pushed on `main`; CI result to be confirmed by Hatim).
+**Next: Phase 2, Agents, policies, approvals.** Propose the plan and wait for "go" before writing code.
+
 Repo: https://github.com/Hatimkutarwadli/agentpay-guard (private, remote `origin`, branch `main`).
-**Phase 1: Ledger core. Plan proposed in chat 2026-12-05, waiting for "go".** The plan is summarised under "Phase 1 notes" below.
+Phase 0 is done (CI green, confirmed 2026-12-05).
 
-## Decisions made (2026-12-05)
-1. **Tooling:** uv + GNU make, both installed via winget (in `%LOCALAPPDATA%\Microsoft\WinGet\Links`).
-2. **Spec fixes:** all 14 review findings folded into SPEC.md. Reasons are in DESIGN.md (S1–S6).
-3. **GitHub:** private repo https://github.com/Hatimkutarwadli/agentpay-guard, made public before applying.
-4. **Branch:** `main` (renamed from master).
-5. Postgres host port is **5433**, because a local Windows Postgres service occupies 5432.
+## Decisions made
+1. **Tooling:** uv + GNU make (winget, in `%LOCALAPPDATA%\Microsoft\WinGet\Links`).
+2. **Spec fixes:** all 14 review findings folded into SPEC.md (DESIGN.md S1–S6).
+3. **GitHub:** private repo, made public before applying.
+4. **Branch:** `main`.
+5. Postgres host port **5433** (a local Windows Postgres holds 5432).
+6. Phase 1 design decisions: DESIGN.md D1.1–D1.12. Key ones: one global advisory lock per write;
+   triggers for append-only plus chain and anchors for detection; accounts are append-only too; reversals
+   respect overdraft; `post_entry` never commits (the caller owns the transaction); no balance column.
 
-## Phase 0 acceptance status
-- [x] `/health` returns OK. Checked with a real server: 200 `{"status":"ok","db":"ok","redis":"ok"}`;
-      with Redis stopped → 503; after restarting Redis → 200 again.
-- [x] `make test` passes locally on Windows (5 tests).
-- [x] The CI steps pass in a clean Linux container (`uv sync --locked`, `make lint`, `make test`).
-- [x] `make test` passes in GitHub Actions (green, confirmed by Hatim).
+## Phase 1 acceptance status (all checked by running)
+- [x] Property test (Hypothesis): random valid transactions always keep the books balanced, both
+      in memory (`test_books_always_balance`) and against Postgres (`test_random_transactions_keep_books_balanced`).
+- [x] 500 parallel requests with the same idempotency key → exactly 1 entry / 2 postings
+      (`test_500_parallel_duplicates_produce_exactly_one_entry`). A mutation test (lock removed) makes it fail.
+- [x] Tampering: editing any old row makes `verify_chain()` fail and report the first bad seq
+      (`test_ledger_tamper.py`: amount, account, every entry column, deleted middle row). A full
+      rewrite or deleted tail is caught by anchors.
+- [x] `make test`: 77 passed on Windows and in a Linux container. `make lint` is clean.
+
+## Known environment issue (Hatim's laptop)
+Windows Defender real-time protection and Malwarebytes scan every Python file on import, so a single
+`uv run` can spend 10–30 s just importing. Raw Python is also ~4× slower than in the Docker VM.
+`make test` takes ~100 s on Windows against ~30–50 s in Linux.
+Fix (Hatim, needs admin): add `E:\Projects\agentpay-guard\backend\.venv` and the uv cache
+(`%LOCALAPPDATA%\uv`) to the Defender and Malwarebytes exclusions.
+
+Fast test loop in Linux (used during development):
+```
+MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Projects/agentpay-guard:/repo" -w /repo/backend \
+  -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e UV_LINK_MODE=copy -e HYPOTHESIS_STORAGE_DIRECTORY=/tmp/hyp \
+  -e TEST_DATABASE_URL=postgresql+asyncpg://agentpay:agentpay@postgres:5432/agentpay_test \
+  -e TEST_REDIS_URL=redis://redis:6379/1 ghcr.io/astral-sh/uv:python3.12-bookworm-slim \
+  sh -c "uv sync --locked -q && uv run pytest -q -p no:cacheprovider"
+```
 
 ## Waiting on Hatim
-- "go" on the Phase 1 plan (or changes to it).
-- Optional: `winget install GitHub.cli` + `gh auth login`, so Claude can watch CI itself.
+- Confirm the CI run for the Phase 1 commit is green.
+- "go" on the Phase 2 plan, once proposed.
+- Optional: the antivirus exclusions above; `winget install GitHub.cli` + `gh auth login` so Claude can watch CI.
 
-## Phase 1 notes (plan proposed; not started)
-- Tables: users (minimal), accounts, journal_entries, postings, daily_anchors (migration 0002).
-- DB guards: deferred constraint trigger (each entry balances, has >= 2 postings); BEFORE UPDATE/DELETE/TRUNCATE
-  triggers make everything append-only; CHECK amount > 0.
-- Write path: post_entry() → advisory lock → idempotency check → overdraft check → read chain head → insert seq+1.
-- verify_chain() reports the first bad seq and the reason; anchors are exported to a JSON file (ANCHOR_EXPORT_DIR),
-  with verify_against_anchors().
-- Test cleanup uses session_replication_role=replica (the docker/CI user is a superuser).
-- Holds model: hold / settle / release postings (SPEC §5 notes).
-- Gapless seq under `pg_advisory_xact_lock`; the hash covers the sorted postings; anchors are exported outside the DB.
-- Ledger-level idempotency key + request_hash → 409 on a mismatch.
-- Add `hypothesis` as a dev dependency then (not before).
-- Property tests: keep the DB-backed ones few. Test the pure balancing logic in memory.
+## Notes for Phase 2
+- Ledger API to build on: `app/ledger/service.py`: `hold / settle / release / reverse / account_balance`,
+  plus `post_entry(..., non_negative=...)`. All run inside the caller's transaction.
+- The budget check needs "settled spend + active holds" per period. Phase 3 links holds to payment requests
+  (add `payment_request_id` to journal_entries then; it's not in the Phase 1 schema).
+- SPEC §6 "Evaluation rules" pins down the policy semantics (calendar weeks, precedence, fail-closed Redis, ...).
+- Policy engine must be pure: `evaluate(policy, request, merchant, usage, now)`.
 
 ## How to run
 ```
 make up        # Postgres :5433 + Redis :6379
 make install   # uv sync
-make migrate
+make migrate   # dev DB → 0002
 make test
+make verify-chain
 make dev       # http://localhost:8000/health
 ```

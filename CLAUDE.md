@@ -75,3 +75,7 @@ via winget. If a fresh shell can't find them, add `%LOCALAPPDATA%\Microsoft\WinG
 - `make lint` / `make format` — ruff
 - `make dev` — run API with reload on :8000
 - `make down` / `make reset-db` — stop containers / stop and delete the DB volume
+- `make verify-chain` / `make anchor` — ledger chain + anchor check / anchor today (dev DB)
+- `make bench` — ledger benchmark (wipes the TEST DB)
+- Fast feedback on this laptop: run the suite in a Linux container (Windows Python is slowed down by
+  antivirus scanning). See the docker command in `docs/PROGRESS.md`.

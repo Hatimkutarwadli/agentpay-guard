@@ -18,3 +18,8 @@ class Settings(BaseSettings):
 
     # How long /health waits for each dependency before reporting it as down (seconds).
     health_check_timeout_s: float = 2.0
+
+    # Daily anchors: "end of day" is measured in this timezone, and anchors are exported
+    # to this directory (in deployment: a separate git repo that gets pushed).
+    ledger_timezone: str = "Asia/Kolkata"
+    anchor_export_dir: str = "anchors"

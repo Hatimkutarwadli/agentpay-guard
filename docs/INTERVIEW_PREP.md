@@ -58,3 +58,79 @@ same parent would make Alembic refuse to run).
   it. That includes keeping it out of `alembic.ini`, so there's a single source of truth.
 - **Result:** both databases run side by side. Tests and migrations always hit the right one, and
   anyone else with a local Postgres can clone the repo and run `make up` without a clash.
+
+## Phase 1: Ledger core
+
+### Q1. "Explain your ledger in simple terms." (likely question)
+Every money movement is written as a **journal entry** with at least two lines (**postings**):
+one side is debited, the other credited, and the two totals must be equal. That's **double-entry**:
+money can't appear or vanish, it only moves between accounts. Entries are **never edited or deleted**.
+A mistake is fixed by adding a new entry that does the exact opposite (a **reversal**). And each entry
+stores a **SHA-256 fingerprint** of itself plus the previous entry's fingerprint. That's the **hash
+chain**: change any old row and every fingerprint after it stops matching.
+
+### Q2. "How do you guarantee 500 retries of the same payment only charge once?" (likely question)
+Every write carries an **idempotency key** (a unique ID the client picks for that payment). Before
+writing, I take a database lock (`pg_advisory_xact_lock`), so only one writer runs at a time. Inside
+the lock I check "have I seen this key?". If yes, with the same details, I return the original
+result. If yes, with *different* details, that's a client bug and I return a conflict (HTTP 409).
+There's also a UNIQUE constraint on the key as a safety net. My test fires **500 parallel requests
+with the same key** and checks there's **exactly 1 entry with 2 postings**, and that all 500
+callers got the same answer.
+
+### Q3. "Can't a database admin just disable your triggers and edit the data?" (likely question)
+Yes, and I designed for it. The triggers that block UPDATE and DELETE are **prevention**: they stop
+accidents and normal users. **Detection** is the hash chain: if someone edits an old row,
+`verify_chain()` recomputes every fingerprint and reports **the first bad entry number**. A smarter
+attacker could recompute the whole chain so it looks consistent. That's why once a day I save
+"entry #N had fingerprint H" (a **daily anchor**) **outside the database**. A rewritten chain can't
+produce the same H. My tests simulate all three attacks (edit, delete, full rewrite) and catch each one.
+*(It's the same idea as Certificate Transparency logs and git commit hashes.)*
+
+### Q4. "Why hold money first instead of just charging?" (why)
+Without holds, two ₹200 requests arriving at the same moment could both see "₹300 left" and both go
+through. With holds, an approved payment first **reserves** the money (wallet → wallet_held) under
+the lock, so the second request sees only ₹100 left. When the payment succeeds the hold becomes
+spend; if it fails, the hold is released and the money comes back. This is how card payments work
+(authorize, then capture or void). My test runs **200 parallel ₹10 holds on a ₹1,000 wallet:
+exactly 100 succeed and the balance ends at exactly ₹0**, never negative.
+
+### Q5. "Why integers for money? Why no balance column?" (why)
+Floats can't represent most decimal values exactly: `0.1 + 0.2` isn't `0.3`. So I store **integer
+paise** in `BIGINT` and reject floats, strings and even `True`. (In Python `True` counts as an
+integer, so I check the exact type.) There's no balance column because a stored balance can drift
+out of sync with the history. I always compute it as the **sum of postings**, so it's correct by construction.
+
+### STAR 1. A reversal could "un-hold" money that was already spent (real, Phase 1)
+- **Situation:** my first design let reversals skip the overdraft check, on the idea that a
+  correction should always be allowed.
+- **Task:** while writing a **property test** (Hypothesis generates random sequences of fund / hold /
+  settle / release / reverse against real Postgres), I had to define what "correct" means for every
+  sequence. That included "no wallet is ever negative".
+- **Action:** I realised a random sequence could reverse a *hold* after its money was already
+  *settled*, pushing `wallet_held` below zero: un-reserving money that had already been paid out.
+  I changed reversals to also refuse to push any account negative, so corrections have to happen in
+  the right order (reverse the settle, then the hold), and I added a specific test for that case.
+- **Result:** the property test (25 random sequences per run, checked against a simple Python model)
+  and the new test `test_reversal_cannot_unhold_money_already_spent` pass. The bug was caught
+  *before* any payment code was built on top of the ledger.
+
+### STAR 2. Proving my concurrency tests actually test something (real, Phase 1)
+- **Situation:** my concurrency tests (500 duplicate requests; 200 competing holds) passed on the first run.
+- **Task:** a test that can't fail proves nothing, so I needed evidence they'd catch a real race.
+- **Action:** I did a **mutation test**: I temporarily deleted the single line that takes the ledger lock and re-ran them.
+- **Result:** both failed immediately (many writers grabbed the same `seq`, and Postgres rejected
+  them with a UniqueViolation). With the lock restored, both pass. That also showed a second layer of
+  safety: even without the lock, UNIQUE constraints stop double posting, though clients would get errors.
+
+### STAR 3. Profiling the ledger from ~30 to ~49 writes per second (real, Phase 1)
+- **Situation:** my benchmark (`make bench`, 10,000 entries) showed only **~30 writes/second**.
+- **Task:** find out why before guessing, because a slow number on a resume needs an explanation.
+- **Action:** I measured the parts separately: a DB round trip was **0.4 ms** and a commit **3.3 ms**,
+  so the database wasn't the problem. Then I **counted SQL statements per write: 12**, and **6 of them**
+  were creating accounts that already existed (an INSERT-if-missing + SELECT for 3 accounts). I
+  changed it to SELECT first and INSERT only if missing.
+- **Result:** **~30 → ~49 writes/s** with 1 writer, and ~61 with 20, all 77 tests still passing.
+  I also found the honest limit: most remaining time is Python CPU, and the 20 writers share one
+  Python process, so the next step for real scale is multiple API processes plus per-user chains,
+  not more database tuning.

@@ -7,23 +7,10 @@ These tests are synchronous on purpose: Alembic's async env.py calls `asyncio.ru
 which cannot be nested inside pytest-asyncio's running event loop.
 """
 
-from pathlib import Path
-
 from alembic import command
-from alembic.config import Config
 from alembic.script import ScriptDirectory
 
-from tests.conftest import TEST_DATABASE_URL
-
-BACKEND_DIR = Path(__file__).resolve().parent.parent
-
-
-def _alembic_config() -> Config:
-    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
-    cfg.set_main_option("sqlalchemy.url", TEST_DATABASE_URL)
-    cfg.attributes["configure_logger"] = False
-    return cfg
+from tests.conftest import alembic_config as _alembic_config
 
 
 def test_migrations_upgrade_downgrade_upgrade():
