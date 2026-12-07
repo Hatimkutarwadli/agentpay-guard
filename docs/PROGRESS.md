@@ -3,12 +3,12 @@
 _Last updated: 2026-12-07_
 
 ## Current phase
-**Phase 2: Agents, policies, approvals. DONE** (committed and pushed on `main`; CI result to be confirmed by Hatim).
+**Phase 2: Agents, policies, approvals. DONE** (committed and pushed on `main`; CI green).
 **Next: Phase 3** (execution: simulated rail + Razorpay test mode, settle/release, webhooks). Not started:
 propose a plan and wait for "go".
 
 Repo: https://github.com/Hatimkutarwadli/agentpay-guard (private, remote `origin`, branch `main`).
-Phase 0 is done (CI green, confirmed 2026-12-05). Phase 1 is done (commit 2a38570; CI not yet confirmed).
+Phases 0, 1 and 2 are done; CI green for all (Phase 2 confirmed by Hatim 2026-12-07).
 
 ## Decisions made
 1. **Tooling:** uv + GNU make (winget, in `%LOCALAPPDATA%\Microsoft\WinGet\Links`).
@@ -67,7 +67,8 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
 ```
 
 ## Waiting on Hatim
-- Confirm CI is green for the Phase 1 and Phase 2 commits.
+- Commit history was rewritten on 2026-12-07 to remove Claude co-author trailers (force-pushed).
+  Any other clone must `git fetch && git reset --hard origin/main`.
 - "Start phase 3" when ready.
 - Optional: antivirus exclusions; `winget install GitHub.cli` + `gh auth login` so Claude can watch CI.
 

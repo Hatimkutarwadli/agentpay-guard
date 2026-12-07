@@ -34,7 +34,8 @@ explain and defend every design choice in an interview. Teaching matters as much
      running it.
 - Write tests alongside the code, not after. A phase is not done until its tests pass.
 - Keep dependencies minimal. Prefer the standard library and well-known packages.
-- Commit at the end of each phase with a clear message.
+- Commit at the end of each phase with a clear message. **Never add a `Co-Authored-By: Claude`
+  trailer or any Claude/AI attribution to commits or PRs.**
 
 ## Interview prep file (`docs/INTERVIEW_PREP.md`)
 Keep this updated during every phase. Its purpose is reliable interview prep, not volume.
