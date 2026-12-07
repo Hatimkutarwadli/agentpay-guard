@@ -14,6 +14,12 @@ class Base(DeclarativeBase):
 
 
 def make_engine(database_url: str, **kwargs) -> AsyncEngine:
+    # Register every table before anything touches the database. Models reference each other
+    # by name (journal_entries.payment_request_id -> payment_requests), and SQLAlchemy can only
+    # resolve that foreign key if the other model was imported. Every entry point (API, CLIs,
+    # scripts) creates an engine, so this is the one place that can't be forgotten.
+    import app.models  # noqa: F401, PLC0415  (imported here: app.models imports this module)
+
     # pool_pre_ping: test a pooled connection before using it, so a Postgres restart
     # doesn't surface as a random error on the next request.
     kwargs.setdefault("pool_pre_ping", True)

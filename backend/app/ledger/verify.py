@@ -81,6 +81,7 @@ def _check_entry(
         created_at=e.created_at,
         reverses_entry_id=e.reverses_entry_id,
         postings=postings,
+        payment_request_id=e.payment_request_id,
     )
     if recomputed != e.entry_hash:
         return e.seq, "entry_hash mismatch: the entry or its postings were modified"

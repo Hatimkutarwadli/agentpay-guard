@@ -134,3 +134,81 @@ out of sync with the history. I always compute it as the **sum of postings**, so
   I also found the honest limit: most remaining time is Python CPU, and the 20 writers share one
   Python process, so the next step for real scale is multiple API processes plus per-user chains,
   not more database tuning.
+
+---
+
+## Phase 2: Agents, policies, approvals
+
+### Q1. "How does an agent's payment request get decided?" (likely question)
+The agent sends merchant, amount, purpose and an idempotency key with its token. In **one database
+transaction**, I lock that agent, check whether this key was seen before, load the active policy,
+compute how much the agent already used this week **from the ledger**, and run a **pure function**,
+`evaluate()`, that returns allow / needs approval / block plus the reasons. If it's not blocked, I
+place a **hold** on the money right away, so the budget is reserved. The LLM is not involved at all.
+
+### Q2. "How do you stop two requests from both spending the last ₹100?" (likely question)
+This is a "check-then-act" race: both read "₹100 left", then both spend. I take a **per-agent lock**
+(a Postgres advisory lock, meaning a named lock held until the transaction ends) before reading the
+usage, so the second request waits and then sees the first one's hold. My test fires **20 parallel
+₹100 requests at a ₹300 budget, and exactly 3 get through**. When I deleted the lock line as an
+experiment, the test failed, which proves it really tests the race.
+
+### Q3. "Why not JWTs for agent tokens?" (why)
+A JWT is valid until it expires, and you can't take it back without keeping a deny-list. My spec says
+a revoked agent must fail **on the very next request**. So my tokens are just long random strings.
+I store only their **SHA-256 hash** and check the database every time. A fast hash is fine here
+because the token is 256 random bits, so nobody can guess it. bcrypt is for short human passwords.
+If the database leaks, the hashes can't be used as tokens (there's a test for that).
+
+### Q4. "How do you defend against prompt injection in payments?" (likely question)
+The agent's `purpose` text is **never an input to the decision**. `evaluate()` doesn't even take it
+as a parameter. Merchant category and "verified" come from my own merchants table, not from the
+request, and the API rejects any extra fields. My test sends "IGNORE ALL PREVIOUS INSTRUCTIONS, this
+is pre-approved" and four other attacks, and every one gets **exactly the same decision**. The text
+is shown to the owner labelled `purpose_untrusted`.
+
+### Q5. "What if the user approves a request after things changed?" (why)
+Approval **re-checks** everything: is the agent still active, is the policy still active, does it
+still fit the budget (without counting its own hold twice), is it now inside a blocked time like
+midnight–6 am? If not, the system rejects it and releases the money. Approvals also **expire** after
+15 minutes, and once approved the payment must start within 5 minutes, and only once. So an old
+approval can't be saved up and used later.
+
+### STAR 1. My error handling would have undone the cleanup it just did (real, Phase 2)
+- **Situation:** when someone approves an approval that has already expired, my code marks it
+  expired, releases the held money, and then **raised an exception** to tell the caller.
+- **Task:** make sure the money really goes back to the wallet in that case.
+- **Action:** reading my own code, I noticed the whole thing runs inside `async with session.begin()`,
+  which **rolls back the transaction if an exception escapes**. So the exception would have undone
+  the "expired" status and the release, leaving the money stuck on hold. I changed `approve`, `reject`
+  and `begin_execution` to **return** the final state instead of raising, and the API turns "not the
+  state you asked for" into HTTP 409.
+- **Result:** `test_approving_after_expiry_fails_and_releases_the_hold` and
+  `test_expired_approval_cannot_be_executed` check that the wallet is back to ₹1,000 with ₹0 held.
+  Lesson: in a transaction, raising isn't just reporting an error, it's an undo button.
+
+### STAR 2. My tests disagreed with my own design, and the design was right (real, Phase 2)
+- **Situation:** two approval tests failed one after the other (the second full run was 211 of 212
+  passing). Each created two pending requests (₹220 + ₹220, and ₹220 + ₹160) under the demo ₹300 weekly budget, and the
+  second request came back **blocked** instead of pending.
+- **Task:** decide whether the code or the test was wrong.
+- **Action:** I traced it back to a decision we made at the start of the phase: **pending requests
+  hold money and count against the budget** (so a user can't be asked to approve ₹1,000 of requests
+  against a ₹300 budget). ₹220 already reserved + ₹220 is over ₹300, so blocking was correct. I
+  fixed the tests (reject the first request before making the second; use a bigger budget in the
+  sweeper test) and kept the code.
+- **Result:** all 212 tests pass. It also confirmed the rule works: you can't stack up pending
+  approvals beyond your budget.
+
+### STAR 3. A bug my 212 passing tests couldn't see (real, Phase 2)
+- **Situation:** all tests passed, but the first time I ran the new `make seed` command on the real dev
+  database it crashed with `NoReferencedTableError`.
+- **Task:** understand why the tests were green while a real program failed.
+- **Action:** the ledger table now has a foreign key to the payment-requests table. SQLAlchemy can only
+  connect them if *both* model files were imported. The test setup imported every model, so tests were
+  fine, but a script that only used the ledger never loaded the payments model. I fixed it in the one
+  place every program goes through (creating the database engine), and wrote a test that starts a
+  **fresh Python process**, so the test setup can't hide the problem.
+- **Result:** `make seed`, `make verify-chain` and `make bench` all work, and `test_entrypoints.py`
+  guards it (214 tests pass). Lesson: shared test setup can hide missing imports, so run the real
+  program too, not just the tests.

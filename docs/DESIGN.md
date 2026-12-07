@@ -246,3 +246,135 @@ block, is opt-in and capped, and its synthetic-data metrics are labelled as such
   plain loop is ~4× slower on Windows than in the container). Fine for a demo, and the path to more
   throughput is known (D1.4: per-user chains, multiple API processes).
 - **Interview Q:** "How fast is your ledger, and what limits it?"
+
+---
+
+## Phase 2 — Agents, policies, approvals
+
+Hatim's four scope decisions (2026-12-07, also folded into SPEC.md):
+- **(A)** `payment_requests` and "decide + hold in one transaction" move into Phase 2. Phase 3 keeps
+  execution, rails, settle/release and webhooks.
+- **(B)** needs_approval requests place a hold too, so pending requests reserve budget.
+- **(C)** Owner endpoints are protected by one `ADMIN_API_KEY` (user login is out of scope).
+- **(D)** Going over budget → **block**, not needs_approval.
+
+### D2.1 Agent tokens: random, hashed with SHA-256, checked against the DB on every request
+- **Decision:** token = `apg_` + 32 random bytes (`secrets.token_urlsafe`). Only `sha256(token)` and a
+  10-character display prefix are stored. Every request looks the hash up and checks `revoked_at` and
+  `expires_at`. There is no cache.
+- **Alternatives:** JWTs (signed, stateless); bcrypt/argon2 hashing; caching token lookups in Redis.
+- **Why:** a JWT can't be revoked before it expires without a deny-list, and the spec says revocation
+  must work on the very next request. bcrypt is built for *low-entropy passwords*. A 256-bit random token
+  can't be brute-forced, so a fast hash is enough and keeps every request cheap. A cache would bring back
+  the "revoked but still works for 60 s" gap. The lookup is one indexed query.
+- **Proof:** `test_revoked_token_fails_on_the_very_next_request`, `test_only_the_hash_is_stored` (the
+  stored hash itself is not a valid token).
+- **Interview Q:** "Why not JWTs?" / "How does revocation take effect immediately?"
+
+### D2.2 Scopes, with 401 vs 403
+- **Decision:** scopes `payments:request`, `payments:read`, `limits:read`. A bad, expired or revoked
+  token → 401 (with `WWW-Authenticate: Bearer`). A valid token without the scope → 403.
+- **Why:** least privilege. A read-only dashboard agent can't spend. 401 means "who are you?" and 403
+  means "I know you, but no". Unknown scopes are rejected at creation (422), not ignored.
+- **Interview Q:** "What's the difference between 401 and 403?"
+
+### D2.3 The policy is a strict, frozen Pydantic model; the engine is a pure function
+- **Decision:** `evaluate(policy, request, merchant, usage_paise, now) -> Evaluation` does no I/O,
+  reads no clock and has no randomness. Policy models use `strict=True` (so `150.0` or `"150"` aren't
+  accepted as paise), `extra="forbid"` and `frozen=True`.
+- **Alternatives:** a rules engine (OPA/Rego); let the LLM decide; evaluate inside SQL.
+- **Why:** rule 1 says the LLM never decides. A pure function gives the same answer for the same input
+  every time, can be tested with 30+ table-driven cases in milliseconds, and the DB layer only gathers
+  the facts (usage, merchant). OPA would be a whole new language and service for ~8 rules.
+- **Interview Q:** "How do you test your policy engine?" / "Where does the LLM fit in?"
+
+### D2.4 Precedence: block > needs_approval > allow, and *all* reasons are reported
+- **Decision:** every rule is checked (no early return). The decision is the strictest outcome, and the
+  reasons list every rule that fired, each citing the numbers (e.g. "₹220.00 is above the ₹150.00
+  approval threshold").
+- **Why:** if the engine stopped at the first rule, the user would fix one problem and hit the next.
+  "Strictest wins" means adding a rule can only make the system safer, never looser.
+- **Interview Q:** "What happens when two rules disagree?"
+
+### D2.5 Calendar periods in the policy's timezone; time windows can cross midnight
+- **Decision:** day / week (starting Monday) / month boundaries are computed in the policy's timezone
+  (default Asia/Kolkata). A window `from` 23:00 `to` 06:00 wraps past midnight; `from` is inclusive and
+  `to` exclusive.
+- **Alternatives:** rolling windows (last 7×24 h); UTC boundaries.
+- **Why:** "₹300 a week" means a calendar week to a person, and the IST day starts at 18:30 UTC, so
+  UTC boundaries would reset the budget mid-evening. Half-open intervals mean every instant belongs to
+  exactly one period. Hypothesis checks that `start <= now < end` for random instants across timezones.
+- **Interview Q:** "How do you handle timezones in budgets?"
+
+### D2.6 Usage comes from the ledger, not a counter
+- **Decision:** usage in a period = sum of this agent's **holds − releases** whose payment request was
+  created in the period (joined via `journal_entries.payment_request_id`).
+- **Alternatives:** a `spent_this_week` counter column; Redis counters.
+- **Why:** same reason as "no balance column" (D1.8). A counter can drift from the truth (a crash
+  between the hold and the counter update). The ledger *is* the truth. Settled money stays counted (the
+  settle moves it out of `wallet_held` but doesn't release it), and released holds (rejected, expired)
+  give the budget back.
+- **Interview Q:** "How do you track how much an agent has spent?"
+
+### D2.7 A per-agent advisory lock around decide + hold
+- **Decision:** `submit` takes `pg_advisory_xact_lock(AGENT_LOCK_NS, agent_id)`, then checks
+  idempotency, reads usage, evaluates and places the hold, all in one transaction. Lock order is always
+  agent lock → row locks (`FOR UPDATE`) → ledger lock, so no deadlocks are possible.
+- **Alternatives:** `SERIALIZABLE` isolation with retries; relying on the global ledger lock alone.
+- **Why:** this is a classic check-then-act race. Without the lock, 20 parallel requests would all read
+  "₹300 left" before any hold commits. The ledger lock alone doesn't help because the budget read
+  happens before it. Per-agent means agents don't block each other.
+- **Proof (mutation test):** `test_20_parallel_requests_cannot_overspend_a_300_budget` → exactly 3
+  allowed, 17 blocked. With the lock line removed, it and the parallel-duplicates test both fail.
+- **Interview Q:** "How do you stop two requests from both spending the last ₹100?"
+
+### D2.8 Approval state machine with two deadlines, and a re-check at approval time
+- **Decision:** `pending → approved | rejected | expired`, and `approved → consumed | expired`.
+  A pending approval expires 15 min after creation (`expires_at`). Once approved, it must start executing
+  within 5 min (`execute_before`). Approving re-runs the policy (agent still active? policy still
+  active? still within budget, not counting its own hold?). If the re-check fails, the approval is
+  rejected by "system" and the hold is released. Expiry happens three ways: a sweeper endpoint, lazily
+  on read, and on any approve/reject attempt.
+- **Why:** a human approving a 20-minute-old request is approving stale facts: the agent may be
+  revoked, the policy tightened, or the night window started (`test_recheck_blocks_if_night_window_started`).
+  The short execution window stops an approval from being saved up and used much later. `consumed`
+  makes an approval single-use.
+- **Interview Q:** "What if the user approves after the policy changed?"
+
+### D2.9 State changes are *returned*, not raised
+- **Decision:** `approve` / `reject` / `begin_execution` return the resulting state (e.g. `expired`)
+  instead of raising `ApprovalExpired`, and the route maps "not the state you asked for" to 409.
+- **Why:** the caller's `async with session.begin()` rolls back on an exception. If expiring an approval
+  (and releasing its hold) raised afterwards, the rollback would undo the expiry and the release, and
+  the money would stay held. Found while writing the code, before any test ran (see INTERVIEW_PREP STAR 1).
+- **Interview Q:** "Ever had a bug where error handling undid your work?"
+
+### D2.10 Rate limit: Redis fixed window per agent, failing closed
+- **Decision:** `INCR rl:agent:{id}:{minute}` + `EXPIRE` in one pipeline; over the limit → 429 with
+  `Retry-After`. If Redis is unreachable → 503, and the request is refused.
+- **Alternatives:** sliding window / token bucket; failing open (allow when Redis is down).
+- **Why:** fixed windows are one round trip and easy to reason about. The known weakness (up to 2× the
+  limit across a window boundary) is fine as a safety net, because the budget, not the rate limit, is
+  what protects money. Failing closed: a payments system should refuse rather than run without its guard.
+- **Interview Q:** "What happens when Redis goes down?"
+
+### D2.11 Agent and merchant text never reaches the decision
+- **Decision:** `purpose` is stored and shown to the owner as `purpose_untrusted`, but it's not a
+  parameter of `evaluate()`. Merchant category and verified status come from *our* merchants table,
+  never from the request. The request body forbids extra fields.
+- **Proof:** `test_purpose_text_cannot_change_the_decision` sends five injection strings and gets the
+  identical decision and reasons for each. `test_extra_fields_are_rejected` blocks a smuggled `"category": "food"`.
+- **Interview Q:** "How do you defend against prompt injection?"
+
+### D2.12 Every table is registered when an engine is created
+- **Decision:** `make_engine()` imports `app.models` (which imports every model module).
+- **Alternatives:** import `app.models` at the top of each entry point (API, ledger CLI, seed, bench);
+  import the payments model from the ledger models module.
+- **Why:** `journal_entries.payment_request_id` is a foreign key to `payment_requests`. SQLAlchemy
+  resolves it by table name, so it only works if the payments model was imported. `make seed` crashed
+  with `NoReferencedTableError`, and the test suite didn't notice because conftest imports everything.
+  Every program that touches the DB creates an engine, so that is the one place that can't be forgotten.
+  The ledger can't import payments directly (payments imports the ledger: circular).
+- **Proof:** `tests/test_entrypoints.py` runs a fresh Python process that imports only the ledger and
+  checks the foreign key resolves to `payment_requests.id`.
+- **Interview Q:** "Have you had a bug your tests didn't catch?"

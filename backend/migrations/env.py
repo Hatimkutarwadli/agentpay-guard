@@ -15,7 +15,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
-import app.ledger.models  # noqa: F401  (registers ledger tables on Base.metadata)
+import app.models  # noqa: F401  (registers every table on Base.metadata)
 from app.config import Settings
 from app.db import Base
 

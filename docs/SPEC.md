@@ -67,7 +67,8 @@ Notes (from the spec review, 2026-12-05; reasons in DESIGN.md):
   **409 Conflict**. The same rule applies to `payment_requests(agent_id, idempotency_key)`.
 - **Holds (reservations).** Money moves in two steps, so the budget can't be overspent by
   concurrent or pending requests:
-  - *hold* (on allow, or on approve): debit `wallet_held`, credit `wallet`
+  - *hold* (when a request is decided **allow** or **needs_approval**, so pending requests reserve
+    budget too; decided 2026-12-07): debit `wallet_held`, credit `wallet`
   - *settle* (rail confirms): debit `agent_spend:<agent>`, credit `wallet_held`
   - *release* (rail fails, approval rejected or expired): debit `wallet`, credit `wallet_held`
   - Funding the wallet in the demo: debit `wallet`, credit `funding` (equity).
@@ -104,6 +105,8 @@ Evaluation rules (decided 2026-12-05):
 - **Precedence:** if any rule says block → block. Otherwise, if any says needs_approval →
   needs_approval. Otherwise allow. All matching reasons are returned, not just the first.
 - **Going over `per_txn_max_paise` → block.** Going over `approval_threshold_paise` → needs_approval.
+- **Going over the budget → block**, not needs_approval: "up to ₹300 a week" is a hard limit (decided 2026-12-07).
+- **No active policy → block.** A merchant id not in our DB → block.
 - **Category and verified status come from the merchant record** in our DB, never from the agent's
   `purpose` text. Only seed data or an admin sets `merchants.verified`.
 - **One active policy per agent.** Confirming a new version archives the old one.
@@ -153,6 +156,11 @@ could recompute every hash, or delete the newest rows, and `verify_chain()` woul
 ### Phase 2 — Agents, policies, approvals (1.5 days)
 Scoped agent tokens (hashed, expiring, revocable), the policy engine, the approval state
 machine with expiry, rate limits.
+Also in Phase 2 (moved from Phase 3, decided 2026-12-07): the `payment_requests` record and
+"decide + hold" in one transaction under a per-agent lock, because approvals need something to
+approve and the budget check must be atomic with the hold. Owner-side endpoints are protected by a
+single `ADMIN_API_KEY` (no user login: single-user demo). Phase 3 keeps execution on the rail,
+settle/release and webhooks.
 **Done when:** a table-driven test suite of 30+ policy cases passes, revoked tokens fail
 immediately, and expired approvals can't be executed.
 

@@ -23,3 +23,12 @@ class Settings(BaseSettings):
     # to this directory (in deployment: a separate git repo that gets pushed).
     ledger_timezone: str = "Asia/Kolkata"
     anchor_export_dir: str = "anchors"
+
+    # Owner-side endpoints (create/revoke agents, confirm policies, approve) require this key
+    # in the X-Admin-Key header. Single-user demo; set a long random value outside dev.
+    admin_api_key: str = "dev-admin-key-change-me"
+
+    agent_token_ttl_days: int = 30
+    rate_limit_per_minute: int = 30
+    approval_ttl_s: int = 15 * 60  # the user has 15 minutes to approve or reject
+    execute_window_s: int = 5 * 60  # an approval must be used within 5 minutes

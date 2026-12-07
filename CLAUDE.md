@@ -71,6 +71,7 @@ via winget. If a fresh shell can't find them, add `%LOCALAPPDATA%\Microsoft\WinG
 - `make up` — start Postgres (host port **5433**; 5432 is taken by a local Postgres) + Redis (6379)
 - `make install` — `uv sync` in `backend/`
 - `make migrate` — Alembic upgrade head on the dev DB
+- `make seed` — demo user + merchants + ₹1,000 wallet in the dev DB (safe to re-run)
 - `make test` — run all tests (uses the separate `agentpay_test` DB and Redis DB 1)
 - `make lint` / `make format` — ruff
 - `make dev` — run API with reload on :8000

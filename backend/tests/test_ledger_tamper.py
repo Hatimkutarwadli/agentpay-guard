@@ -166,6 +166,7 @@ async def _rewrite_history(engine, sm, from_seq: int) -> None:
             created_at=e.created_at,
             reverses_entry_id=e.reverses_entry_id,
             postings=by_entry[e.id],
+            payment_request_id=e.payment_request_id,
         )
         await as_attacker(
             engine,

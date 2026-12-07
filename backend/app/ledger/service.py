@@ -78,6 +78,7 @@ class PostedEntry:
     prev_hash: str
     entry_hash: str
     reverses_entry_id: int | None
+    payment_request_id: int | None
     postings: tuple[PostingSpec, ...]
     replayed: bool  # True when this call was an idempotent retry of an earlier one
 
@@ -99,6 +100,7 @@ async def _load_entry(session: AsyncSession, entry: JournalEntry, replayed: bool
         prev_hash=entry.prev_hash,
         entry_hash=entry.entry_hash,
         reverses_entry_id=entry.reverses_entry_id,
+        payment_request_id=entry.payment_request_id,
         postings=tuple(sorted(_spec(p) for p in rows)),
         replayed=replayed,
     )
@@ -168,13 +170,14 @@ async def post_entry(
     kind: EntryKind,
     postings: Sequence[PostingSpec],
     reverses_entry_id: int | None = None,
+    payment_request_id: int | None = None,
     non_negative: Iterable[int] = (),
 ) -> PostedEntry:
     """Append one balanced journal entry to the chain. Does not commit."""
     # 1. Pure validation: fail fast before touching the database or taking the lock.
     key = validate_idempotency_key(idempotency_key)
     canonical = validate_postings(postings)
-    request_hash = compute_request_hash(kind, canonical, reverses_entry_id)
+    request_hash = compute_request_hash(kind, canonical, reverses_entry_id, payment_request_id)
 
     # 2. One writer at a time. Released automatically at COMMIT / ROLLBACK.
     await session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LEDGER_LOCK_KEY})
@@ -219,6 +222,7 @@ async def post_entry(
         created_at=created_at,
         reverses_entry_id=reverses_entry_id,
         postings=canonical,
+        payment_request_id=payment_request_id,
     )
 
     entry = JournalEntry(
@@ -227,6 +231,7 @@ async def post_entry(
         request_hash=request_hash,
         kind=kind.value,
         reverses_entry_id=reverses_entry_id,
+        payment_request_id=payment_request_id,
         created_at=created_at,
         prev_hash=prev_hash,
         entry_hash=entry_hash,
@@ -253,6 +258,7 @@ async def post_entry(
         prev_hash=prev_hash,
         entry_hash=entry_hash,
         reverses_entry_id=reverses_entry_id,
+        payment_request_id=payment_request_id,
         postings=canonical,
         replayed=False,
     )
@@ -321,13 +327,19 @@ async def fund(
 
 
 async def hold(
-    session: AsyncSession, *, user_id: int, amount_paise: int, idempotency_key: str
+    session: AsyncSession,
+    *,
+    user_id: int,
+    amount_paise: int,
+    idempotency_key: str,
+    payment_request_id: int | None = None,
 ) -> PostedEntry:
     wallet, held, _ = await _user_accounts(session, user_id)
     return await post_entry(
         session,
         idempotency_key=idempotency_key,
         kind=EntryKind.HOLD,
+        payment_request_id=payment_request_id,
         postings=_pair(held, wallet, amount_paise),
         non_negative=[wallet],
     )
@@ -340,6 +352,7 @@ async def settle(
     agent_code: str,
     amount_paise: int,
     idempotency_key: str,
+    payment_request_id: int | None = None,
 ) -> PostedEntry:
     _, held, _ = await _user_accounts(session, user_id)
     spend = await get_or_create_account(
@@ -349,19 +362,26 @@ async def settle(
         session,
         idempotency_key=idempotency_key,
         kind=EntryKind.SETTLE,
+        payment_request_id=payment_request_id,
         postings=_pair(spend, held, amount_paise),
         non_negative=[held],
     )
 
 
 async def release(
-    session: AsyncSession, *, user_id: int, amount_paise: int, idempotency_key: str
+    session: AsyncSession,
+    *,
+    user_id: int,
+    amount_paise: int,
+    idempotency_key: str,
+    payment_request_id: int | None = None,
 ) -> PostedEntry:
     wallet, held, _ = await _user_accounts(session, user_id)
     return await post_entry(
         session,
         idempotency_key=idempotency_key,
         kind=EntryKind.RELEASE,
+        payment_request_id=payment_request_id,
         postings=_pair(wallet, held, amount_paise),
         non_negative=[held],
     )

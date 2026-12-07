@@ -1,7 +1,7 @@
 # Developer commands. Recipes are kept to plain `cd X && cmd` so they work the same
 # from Git Bash, cmd.exe (GNU make on Windows) and Linux CI.
 
-.PHONY: help install up down reset-db dev migrate test lint format verify-chain anchor bench
+.PHONY: help install up down reset-db dev migrate seed test lint format verify-chain anchor bench
 
 help:
 	@echo "install   install Python deps (uv sync)"
@@ -13,6 +13,7 @@ help:
 	@echo "test      run the full test suite"
 	@echo "lint      ruff lint + format check"
 	@echo "format    auto-fix lint and formatting"
+	@echo "seed          demo user + merchants + ₹1,000 wallet (dev DB, safe to re-run)"
 	@echo "verify-chain  verify the ledger hash chain + exported anchors (dev DB)"
 	@echo "anchor        anchor today's ledger head and export it"
 	@echo "bench         ledger benchmark (uses and wipes the TEST database)"
@@ -43,6 +44,9 @@ lint:
 
 format:
 	cd backend && uv run ruff check --fix . && uv run ruff format .
+
+seed:
+	cd backend && uv run python -m app.seed
 
 verify-chain:
 	cd backend && uv run python -m app.ledger.cli verify

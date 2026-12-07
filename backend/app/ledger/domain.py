@@ -126,7 +126,10 @@ def format_timestamp(ts: datetime) -> str:
 
 
 def compute_request_hash(
-    kind: EntryKind, postings: Sequence[PostingSpec], reverses_entry_id: int | None
+    kind: EntryKind,
+    postings: Sequence[PostingSpec],
+    reverses_entry_id: int | None,
+    payment_request_id: int | None = None,
 ) -> str:
     """Fingerprint of *what was asked for*. Used to tell an honest retry (same payload)
     from a client bug that reuses an idempotency key for a different request."""
@@ -134,6 +137,7 @@ def compute_request_hash(
         "kind": kind.value,
         "postings": _postings_payload(postings),
         "reverses_entry_id": reverses_entry_id,
+        "payment_request_id": payment_request_id,
     }
     return hashlib.sha256(canonical_json(payload).encode()).hexdigest()
 
@@ -147,14 +151,20 @@ def compute_entry_hash(
     created_at: datetime,
     reverses_entry_id: int | None,
     postings: Sequence[PostingSpec],
+    payment_request_id: int | None = None,
 ) -> str:
-    """entry_hash = sha256(prev_hash + canonical_json(entry including postings))."""
+    """entry_hash = sha256(prev_hash + canonical_json(entry including postings)).
+
+    `payment_request_id` is hashed too: re-pointing a hold at a different payment request
+    (e.g. to dodge a budget) breaks the chain.
+    """
     body = {
         "seq": seq,
         "kind": kind.value,
         "idempotency_key": idempotency_key,
         "created_at": format_timestamp(created_at),
         "reverses_entry_id": reverses_entry_id,
+        "payment_request_id": payment_request_id,
         "postings": _postings_payload(postings),
     }
     return hashlib.sha256((prev_hash + canonical_json(body)).encode()).hexdigest()

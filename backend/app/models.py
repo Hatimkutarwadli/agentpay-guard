@@ -1,0 +1,23 @@
+"""Import every ORM model so they're all registered on `Base.metadata`.
+
+Alembic and foreign-key resolution need to see every table, whichever module is imported first.
+"""
+
+from app.agents.models import Agent
+from app.ledger.models import Account, DailyAnchor, JournalEntry, Posting, User
+from app.merchants import Merchant
+from app.payments.models import Approval, PaymentRequest
+from app.policy.models import PolicyRecord
+
+__all__ = [
+    "Account",
+    "Agent",
+    "Approval",
+    "DailyAnchor",
+    "JournalEntry",
+    "Merchant",
+    "PaymentRequest",
+    "PolicyRecord",
+    "Posting",
+    "User",
+]

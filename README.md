@@ -4,7 +4,7 @@ A guardrail and payment layer for AI agents. Agents can pay on your behalf throu
 but only inside plain-English spending mandates you set. Every payment is recorded in a
 tamper-evident double-entry ledger, and you can revoke an agent's access at any time.
 
-> **Status:** Phase 1 (ledger core) complete. See [`docs/SPEC.md`](docs/SPEC.md) for the full
+> **Status:** Phase 2 (agents, policies, approvals) complete. See [`docs/SPEC.md`](docs/SPEC.md) for the full
 > plan and [`docs/DESIGN.md`](docs/DESIGN.md) for design decisions.
 
 ## Quick start
@@ -16,6 +16,7 @@ cp .env.example .env     # optional: the defaults already work
 make install             # Python 3.12 + dependencies (uv)
 make up                  # Postgres 16 (+pgvector) on :5433, Redis 7 on :6379
 make migrate             # apply database migrations
+make seed                # demo user, merchants, ₹1,000 wallet (safe to re-run)
 make test                # run the test suite
 make dev                 # API on http://localhost:8000  ->  GET /health
 make verify-chain        # verify the ledger hash chain + published anchors
@@ -48,6 +49,35 @@ make bench               # ledger benchmark (uses the test database)
 
 \* Busy Windows laptop, Postgres in Docker, single Python process. Each write spends only ~5–11 ms
 in the database; the rest is Python CPU. See `docs/DESIGN.md` D1.12 for the analysis.
+
+## Agents, policies and approvals (Phase 2)
+- **Agent tokens:** random `apg_…` bearer tokens, stored only as SHA-256 hashes, with scopes
+  (`payments:request`, `payments:read`, `limits:read`), expiry, and revocation that applies on the next request.
+- **Policy engine:** a pure, deterministic function. Rules: weekly/daily/monthly budget per category,
+  per-transaction max, approval threshold, blocked time windows, verified-only and deny-listed
+  merchants. Strictest outcome wins (block > needs approval > allow), and every reason cites the numbers.
+- **Decide + hold in one transaction**, under a per-agent lock: an allowed or pending request reserves
+  its money immediately. Budget usage is computed from the ledger.
+- **Approvals:** pending → approved / rejected / expired (15 min). Approving re-checks the policy, and an
+  approved payment must start within 5 min, once.
+- **Rate limit:** per agent in Redis. If Redis is down, requests are refused (503).
+- **Prompt injection:** the agent's `purpose` text is never an input to the decision.
+
+| API | Who | What |
+|---|---|---|
+| `POST /v1/payment-requests` | agent (Bearer) | decide + hold; idempotent (201 new, 200 replay, 409 conflict) |
+| `GET /v1/payment-requests/{id}` | agent | status of the agent's own request |
+| `GET /v1/limits` | agent | budget used / remaining this period |
+| `POST /admin/agents`, `/admin/agents/{id}/revoke` | owner (`X-Admin-Key`) | issue (token shown once) / revoke |
+| `POST /admin/policies`, `/admin/policies/{id}/confirm` | owner | draft → active policy |
+| `GET /admin/approvals`, `POST /admin/approvals/{id}/approve\|reject`, `/admin/approvals/expire-due` | owner | approval queue |
+
+| Phase 2 check | Result |
+|---|---|
+| 20 parallel ₹100 requests vs a ₹300 weekly budget | **exactly 3 allowed, 17 blocked** |
+| Revoked token | refused on the very next request |
+| Expired approval | can't be executed; its hold is released |
+| 5 prompt-injection purposes | identical decision and reasons |
 
 ## Tech stack
 Python 3.12 · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL 16 + pgvector · Redis ·

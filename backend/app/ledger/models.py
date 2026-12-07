@@ -67,6 +67,10 @@ class JournalEntry(Base):
     reverses_entry_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("journal_entries.id"), unique=True
     )
+    # Which payment request this hold/settle/release belongs to (hashed; added in 0003).
+    payment_request_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("payment_requests.id"), index=True
+    )
     # Set by the application (not a DB default) so the hashed value == the stored value.
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     prev_hash: Mapped[str] = mapped_column(String(64))
