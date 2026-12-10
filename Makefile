@@ -1,7 +1,7 @@
 # Developer commands. Recipes are kept to plain `cd X && cmd` so they work the same
 # from Git Bash, cmd.exe (GNU make on Windows) and Linux CI.
 
-.PHONY: help install up down reset-db dev migrate seed test lint format verify-chain anchor bench
+.PHONY: help install up down reset-db dev migrate seed test lint format verify-chain anchor bench eval-compiler
 
 help:
 	@echo "install   install Python deps (uv sync)"
@@ -17,6 +17,7 @@ help:
 	@echo "verify-chain  verify the ledger hash chain + exported anchors (dev DB)"
 	@echo "anchor        anchor today's ledger head and export it"
 	@echo "bench         ledger benchmark (uses and wipes the TEST database)"
+	@echo "eval-compiler run the 50-mandate Policy Compiler eval on Gemini (needs GEMINI_API_KEY)"
 
 install:
 	cd backend && uv sync
@@ -56,3 +57,6 @@ anchor:
 
 bench:
 	cd backend && uv run python scripts/bench_ledger.py
+
+eval-compiler:
+	cd backend && uv run python -m app.compiler.eval_run

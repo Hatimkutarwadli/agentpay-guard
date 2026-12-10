@@ -369,3 +369,70 @@ dev the endpoint doesn't exist (404) and the app refuses to start with a clock o
   connection, refused connection, and a timeout on a read-only tool). The same review gave 9 more
   findings; I checked each against the code and fixed 8 (DESIGN D4.9). Lesson: in payments, "I don't
   know" is a separate state from "it failed", and the error message has to say which one.
+
+---
+
+## Phase 5: Policy Compiler
+
+### Q1. "How do you stop the LLM from making a bad policy?" (likely question)
+The LLM only *proposes* JSON; it can't store or activate anything. Its answer must pass the same strict
+check as a hand-written policy (whole-number paise, no unknown fields, approval threshold below the
+per-payment max, real timezone), plus "must have a spending cap". If it fails, it gets one retry and is
+told never to change the owner's numbers; a second failure is rejected and nothing is saved. Even a valid
+answer is only a draft until the owner reads the summary and confirms it.
+
+### Q2. "Why not let the LLM write the summary the user confirms?" (why)
+Because the user approves the *summary*, so it has to match what the engine will enforce, exactly. An
+LLM can write "₹300 a week" while its JSON says ₹3,000, and the user would confirm something they never
+read. I build the summary with plain code from the validated policy, so the two can't disagree. Values
+the user never stated, like the "06:00" in "never after midnight", are marked "(assumed)".
+
+### Q3. "How do you know which values the AI guessed?" (likely question)
+I ask the LLM to list them, but I don't rely on it admitting its own guesses. Code also checks every
+value against the user's text: amounts must appear as numbers ("₹300", "1.5k", "two hundred"), times
+as times ("11 pm", "midnight"), and so on. Anything not found is marked assumed. On my 50 labelled eval
+mandates, the code check alone finds every value the labels call assumed.
+
+### Q4. "How do you measure an LLM feature?" (likely question)
+With a fixed eval set: 50 mandates with the expected JSON, written before running the model, by a
+separate session with written rules. I report exact match, field-level precision/recall, how often the
+first answer was valid, how many must-reject mandates were rejected, and how many good mandates were
+wrongly rejected. One accuracy number would hide the difference between "too strict" and "too loose",
+which matters a lot for money. LLM outages are counted separately and never as correct.
+
+### Q5. "What if Gemini is down or rate-limited?" (likely question)
+Then the compile endpoint returns 503, "try again", and nothing is stored. That's different from a 422
+"rejected", which means the model's answer was checked and failed. Everything else (payments, limits,
+approvals) keeps working, because the LLM is only used to draft policies. I call Gemini's REST API
+directly with httpx: it's one request, easy to fake in tests, and I'm not tied to SDK version changes.
+
+### STAR 1. An invisible character broke my time parser (real, Phase 5)
+- **Situation:** my code check for times needed to read ranges like "not between 1 and 5 am".
+- **Task:** make sure 01:00 is found, not only 05:00.
+- **Action:** a quick check printed 05:00 but not 01:00. The regex looked right on screen, so I dumped
+  the file's bytes with `od` and found the problem: writing the file through a shell heredoc had turned
+  `\b` (word boundary) into a real backspace character, which matches nothing. I fixed the file with a
+  small script and added a test for that exact phrase.
+- **Result:** `test_times_in_text` now checks "1 and 5 am" gives both 01:00 and 05:00. Lesson: test a
+  parser on real phrases, not just "it compiles", and look at the bytes when the code looks right.
+
+### STAR 2. Checking my code against hand-labelled data found a gap (real, Phase 5)
+- **Situation:** the eval set marks which values in each expected policy the user never stated.
+- **Task:** check that my code-based "assumed" check agrees with those 50 hand-made labels.
+- **Action:** I ran the check on all 50 and compared. It missed nothing, but it wrongly flagged
+  "only verified merchants" as assumed for "never pay merchants I don't know", because "know" wasn't
+  one of its keywords (only "known"/"unknown" were). I added it, and turned the comparison into a test.
+- **Result:** `test_code_finds_every_assumed_value_in_the_eval_set` passes with 0 missed; the only extra
+  flags left come from a mandate full of typos, where an extra "assumed" label is the safe answer.
+
+### STAR 3. My checks could not see a rule the AI left out (real, Phase 5)
+- **Situation:** my code checked that every value in the compiled policy really appears in the owner's
+  text. An independent reviewer asked: what if the AI simply drops a rule, like "never after midnight"?
+- **Task:** catch a policy that is *looser* than what the owner wrote, without trusting the AI.
+- **Action:** I added the check in the other direction. Code looks for things the owner wrote (money
+  amounts, times, "night", merchant names, "food", "verified") that no rule in the policy uses, and
+  shows a warning before the owner confirms. The first run warned on one correct answer ("Chai Point"
+  looked like the word "chai"), so I remove merchant names before looking for category words.
+- **Result:** removing any one rule from the demo mandate now produces a warning
+  (`test_a_dropped_rule_is_pointed_out`), and the 44 correct eval answers produce zero warnings. Lesson:
+  checking "is everything here correct?" is not the same as "is anything missing?".

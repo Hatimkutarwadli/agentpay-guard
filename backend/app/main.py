@@ -19,6 +19,7 @@ import app.models  # noqa: F401  (register every table before anything queries)
 from app.api.admin_routes import router as admin_router
 from app.api.agent_routes import router as agent_router
 from app.api.webhook_routes import router as webhook_router
+from app.compiler.llm import LLM, GeminiLLM
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
 from app.devclock import OffsetClock
@@ -33,7 +34,9 @@ def _utc_now() -> datetime:
 
 
 def create_app(
-    settings: Settings | None = None, clock: Callable[[], datetime] = _utc_now
+    settings: Settings | None = None,
+    clock: Callable[[], datetime] = _utc_now,
+    llm: LLM | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     # Movable demo clock: only in dev, only when switched on, and only when no test clock was
@@ -69,6 +72,15 @@ def create_app(
             settings, clock, sender=send_to_self if settings.worker_enabled else None
         )
         app.state.webhook_verifiers = build_verifiers(settings)
+        # Policy Compiler's LLM: the one passed in (tests), else Gemini if a key is set, else
+        # None (the compile endpoint then answers 503; everything else works without it).
+        llm_http = None
+        app.state.llm = llm
+        if llm is None and settings.gemini_api_key:
+            llm_http = httpx.AsyncClient(timeout=settings.gemini_timeout_s)
+            app.state.llm = GeminiLLM(
+                llm_http, settings.gemini_api_key, settings.gemini_model, settings.gemini_base_url
+            )
         worker = None
         if settings.worker_enabled:
             worker = asyncio.create_task(
@@ -91,10 +103,12 @@ def create_app(
             if hasattr(app.state.rail, "aclose"):
                 await app.state.rail.aclose()
             await internal.aclose()
+            if llm_http is not None:
+                await llm_http.aclose()
             await redis.aclose()
             await engine.dispose()
 
-    app = FastAPI(title="AgentPay Guard", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="AgentPay Guard", version="0.5.0", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(agent_router)
     app.include_router(admin_router)

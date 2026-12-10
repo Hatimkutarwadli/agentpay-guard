@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "name": "SnackKart",
+    "category": "food",
+    "verified": true
+  },
+  {
+    "id": 2,
+    "name": "Chai Point",
+    "category": "food",
+    "verified": true
+  },
+  {
+    "id": 3,
+    "name": "Roadside Rolls",
+    "category": "food",
+    "verified": false
+  },
+  {
+    "id": 4,
+    "name": "GadgetHub",
+    "category": "electronics",
+    "verified": true
+  }
+]

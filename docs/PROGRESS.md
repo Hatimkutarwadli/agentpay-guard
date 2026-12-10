@@ -7,7 +7,9 @@ _Last updated: 2026-12-10_
 CI green for Phases 3 and 4, confirmed by Hatim 2026-12-10).
 One acceptance item needs Hatim: run the 3 demo scenarios from **Claude Desktop** using
 `docs/CLAUDE_DESKTOP.md` (everything up to that is verified, including the real server over stdio).
-**Next: Phase 5 (Policy Compiler)**: propose a plan, wait for "go".
+**Phase 5 (Policy Compiler): IN PROGRESS** (Hatim said "go" to A–F, 2026-12-10). Code + tests done,
+reviewed (D5.9), full suite **421 passed**, committed. **Blocked on Hatim:** `GEMINI_API_KEY` in `.env`, then `make eval-compiler`
+to get the README accuracy numbers (the "done when" item) and to confirm the model name.
 
 Repo: https://github.com/Hatimkutarwadli/agentpay-guard (private, remote `origin`, branch `main`).
 Phases 0–2 done, CI green (Phase 2 confirmed by Hatim 2026-12-07).
@@ -105,6 +107,44 @@ would corrupt each other). The review found 8 issues, all checked and fixed with
   SPEC §3 scenarios only work in the order the guide uses (block → ₹120 → ₹220 a week later via the dev
   clock). Keep that, or raise the demo budget (e.g. ₹500/week) in SPEC §3?
 
+## Phase 5 plan (accepted 2026-12-10)
+`POST /admin/policies/compile {agent_id, text}` → Gemini proposes JSON → `Policy.parse` (strict) →
+stored as a DRAFT only if valid → owner confirms with the existing `/confirm`. Invalid → 422, nothing stored.
+Open decisions for Hatim:
+- (A) The plain-English summary is built by deterministic code from the validated policy, not by the LLM.
+- (B) "Assumed" values: the LLM lists them, AND a code check marks any amount/time not found in the
+  user's text as assumed (don't trust the LLM to self-report).
+- (C) Call Gemini's REST API with httpx (already a dependency), not the google-genai SDK.
+- (D) Invalid output: one retry with the validation error, then reject.
+- (E) Clauses the schema can't express ("no alcohol") are returned as "NOT enforced" in the summary;
+  merchant names → `deny_ids` using our merchant list, passed as quoted data.
+- (F) Eval: 50 hand-written mandates in `backend/evals/`, `make eval-compiler` against the real API;
+  exact match + field-level score + valid-output rate in the README. Hatim spot-checks ~10.
+Needs: `GEMINI_API_KEY` in `.env` (AI Studio, free tier). Model name in config, verified live.
+
+## What Phase 5 added (so far)
+- `app/compiler/`: `llm.py` (GeminiLLM over REST, `LLMUnavailable`), `prompt.py` (system prompt,
+  `OUTPUT_SCHEMA` mirroring Policy), `grounding.py` (code check for assumed values), `summary.py`
+  (deterministic summary + warnings), `service.py` (`compile_mandate`: check, one retry, reject;
+  must have a spending cap), `scoring.py` (eval metrics), `eval_run.py` (`make eval-compiler`).
+- `POST /admin/policies/compile {agent_id, text}` → 201 draft | 422 rejected (nothing stored) |
+  503 no key / Gemini down | 404 unknown agent (checked before calling the LLM).
+- `backend/evals/`: 50 mandates + merchants + README (written by a separate session).
+  Hatim to spot-check m01, m03, m05, m09, m12, m33, m34, m39, m45, m49.
+- Settings: `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, NOT yet verified
+  against the live API), `GEMINI_BASE_URL`, `GEMINI_TIMEOUT_S`. Tests force `gemini_api_key=None`.
+- No migration (policies.source_text already existed).
+
+## Phase 5 acceptance status
+- [x] Invalid output is rejected, never applied: `test_invalid_output_is_rejected_and_nothing_is_stored`,
+      13 cases in `test_bad_answers_are_rejected_with_a_reason`, `test_two_bad_answers_are_rejected...`.
+- [x] Compiled policy is a draft until confirmed: `test_compiled_policy_is_a_draft_until_the_owner_confirms`.
+- [x] A dropped rule is pointed out before confirming (review fix, D5.9).
+- [x] Full suite in the Linux container: **421 passed** (2026-12-10). Lint clean.
+- [ ] Eval accuracy (exact + field-level) in the README: needs the API key and `make eval-compiler`.
+      Before the eval, make ONE live call to check the model name and that Gemini accepts
+      OUTPUT_SCHEMA (additionalProperties/pattern/minimum); if it returns 400, simplify the schema.
+
 ## Notes for Phase 5 (Policy Compiler)
 - The compiler must produce the same `Policy` model the engine already uses (`app/policy/model.py`), as a
   DRAFT that the owner confirms (`/admin/policies` → `/confirm`). The LLM never activates a policy.
@@ -141,7 +181,8 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
 - Commit history was rewritten on 2026-12-07 to remove Claude co-author trailers (force-pushed).
   Any other clone must `git fetch && git reset --hard origin/main`.
 - Run the Claude Desktop demo (`docs/CLAUDE_DESKTOP.md`) and answer the demo-numbers question above.
-- "Start phase 5" when ready.
+- Phase 5: add `GEMINI_API_KEY=...` to `.env` (repo root; never paste it in chat), then tell Claude.
+- Phase 5: spot-check the 10 eval answers listed above (`backend/evals/mandates.jsonl`).
 - Optional: antivirus exclusions; `winget install GitHub.cli` + `gh auth login` so Claude can watch CI.
 
 ## How to run

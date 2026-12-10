@@ -68,6 +68,8 @@ def settings() -> Settings:
         worker_enabled=False,
         payment_rail="simulated",
         sim_webhook_secret=SIM_SECRET,
+        # Tests never call the real Gemini API, even if .env has a key: they use a fake LLM.
+        gemini_api_key=None,
     )
 
 

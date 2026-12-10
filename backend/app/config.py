@@ -56,6 +56,14 @@ class Settings(BaseSettings):
     razorpay_account_number: str | None = None  # the RazorpayX account money is paid from
     razorpay_fund_account_id: str | None = None  # demo: every merchant is paid to this one
 
+    # Policy Compiler (Phase 5). The key comes from Google AI Studio and lives only in .env
+    # (gitignored). Without it, POST /admin/policies/compile returns 503; nothing else needs it.
+    # Model names live here, not in code (CLAUDE.md).
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    gemini_timeout_s: float = 30.0
+
     # Dev-only demo aid: a movable clock (see app/devclock.py). Off unless asked for, even in
     # dev, so a deployment that forgets APP_ENV (default "dev") doesn't get a time machine.
     # `make dev` turns it on (backend/dev.env). Both are refused outside dev.

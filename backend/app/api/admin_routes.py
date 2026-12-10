@@ -9,9 +9,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select
 
 from app.agents import service as agents
+from app.agents.models import Agent
 from app.agents.tokens import ALL_SCOPES
 from app.api.agent_routes import serialize_loaded
 from app.api.deps import now, require_admin
+from app.compiler import service as compiler
+from app.compiler.llm import LLMUnavailable
+from app.compiler.prompt import MerchantInfo
+from app.merchants import Merchant, display_category, display_name
 from app.payments import service as payments
 from app.payments.models import Approval, ApprovalStatus, PaymentRequest
 from app.policy import service as policies
@@ -88,6 +93,71 @@ async def create_policy(body: CreatePolicyBody, request: Request) -> dict:
     except policies.PolicyError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
     return {"policy_id": record.id, "version": record.version, "status": record.status}
+
+
+class CompileBody(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    agent_id: int = Field(gt=0)
+    text: str = Field(min_length=1, max_length=compiler.MAX_MANDATE_CHARS)
+
+
+@router.post("/policies/compile", status_code=201)
+async def compile_policy(body: CompileBody, request: Request) -> dict:
+    """English mandate → a policy DRAFT for the owner to read and confirm (Phase 5).
+
+    The LLM only proposes. Its answer must pass the same strict checks as a hand-written
+    policy, or nothing is stored (422). A stored draft has no effect until
+    POST /admin/policies/{id}/confirm.
+    """
+    llm = getattr(request.app.state, "llm", None)
+    if llm is None:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "the policy compiler is not configured"
+        )
+    sm = request.app.state.sessionmaker
+    async with sm() as session:
+        # Check the agent before calling the LLM, so a typo doesn't spend free-tier quota.
+        if await session.get(Agent, body.agent_id) is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"agent {body.agent_id} not found")
+        rows = (await session.scalars(select(Merchant).order_by(Merchant.id))).all()
+        merchants = [
+            MerchantInfo(m.id, display_name(m.id, m.name), display_category(m.category))
+            for m in rows
+        ]
+    try:
+        result = await compiler.compile_mandate(llm, body.text, merchants)
+    except compiler.InvalidMandate as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    except LLMUnavailable as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from None
+    except compiler.CompileRejected as exc:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            {
+                "message": "The compiler's output was rejected; nothing was stored.",
+                "problems": exc.problems,
+                "not_enforced": exc.not_enforced,
+                "attempts": exc.attempts,
+            },
+        ) from None
+    try:
+        async with sm() as session, session.begin():
+            record = await policies.create_draft(
+                session, agent_id=body.agent_id, policy=result.policy, source_text=body.text
+            )
+    except policies.PolicyError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    return {
+        "policy_id": record.id,
+        "version": record.version,
+        "status": record.status,  # always "draft": confirm it to make it active
+        "policy": result.policy.to_json(),
+        "summary": result.summary,
+        "assumed": sorted(result.assumed),
+        "not_enforced": result.not_enforced,
+        "warnings": result.warnings,
+        "attempts": result.attempts,
+    }
 
 
 @router.post("/policies/{policy_id}/confirm")

@@ -203,6 +203,16 @@ English → policy JSON with schema validation, a plain-English summary for conf
 an evaluation set of 50 English mandates with expected JSON.
 **Done when:** eval accuracy is reported in the README (exact match plus field-level score),
 and invalid output is rejected, never applied.
+Decided 2026-12-10 (details in DESIGN.md D5.x):
+- **(A)** The plain-English summary is built by code from the validated policy, never by the LLM.
+- **(B)** "Assumed" values = the LLM's list plus a code check: any amount, time, period, category or
+  merchant not found in the owner's text is marked assumed.
+- **(C)** Gemini is called through its REST API with httpx (no SDK); the model name is in config.
+- **(D)** Invalid output gets one retry with the problems listed, then is rejected (422, nothing stored).
+- **(E)** Clauses the policy format can't express are listed as "NOT enforced"; merchants named in
+  the mandate map to `deny_ids` using our own merchant list, passed to the LLM as quoted data.
+- **(F)** Eval: 50 hand-written mandates (`backend/evals/`), `make eval-compiler`; metrics in the README.
+- A compiled policy must have a spending cap (a budget or a per-payment max), or it is rejected.
 
 ### Phase 6 — Dashboard (1.5 days)
 React app: pending approvals (approve/reject), active policies, remaining budget, agents

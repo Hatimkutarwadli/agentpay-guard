@@ -4,7 +4,8 @@ A guardrail and payment layer for AI agents. Agents can pay on your behalf throu
 but only inside plain-English spending mandates you set. Every payment is recorded in a
 tamper-evident double-entry ledger, and you can revoke an agent's access at any time.
 
-> **Status:** Phase 4 (MCP server + demo store) complete: connect Claude Desktop with
+> **Status:** Phase 5 (Policy Compiler) built: English mandates become a policy *draft* you confirm.
+> Phase 4 (MCP server + demo store): connect Claude Desktop with
 > [`docs/CLAUDE_DESKTOP.md`](docs/CLAUDE_DESKTOP.md). See [`docs/SPEC.md`](docs/SPEC.md) for the full
 > plan and [`docs/DESIGN.md`](docs/DESIGN.md) for design decisions.
 
@@ -23,7 +24,10 @@ make dev                 # API on http://localhost:8000  ->  GET /health
 make verify-chain        # verify the ledger hash chain + published anchors
 make anchor              # anchor today's ledger head and export it outside the DB
 make bench               # ledger benchmark (uses the test database)
+make eval-compiler       # Policy Compiler eval: 50 mandates against the real Gemini API
 ```
+The Policy Compiler needs a free Gemini API key from Google AI Studio: put `GEMINI_API_KEY=...` in
+`.env` (gitignored). Everything else works without it.
 
 ## The ledger (Phase 1)
 - **Double-entry:** every entry's debits equal its credits. Enforced in Python *and* by a deferred
@@ -73,6 +77,7 @@ in the database; the rest is Python CPU. See `docs/DESIGN.md` D1.12 for the anal
 | `GET /v1/limits` | agent | budget used / remaining this period |
 | `POST /admin/agents`, `/admin/agents/{id}/revoke` | owner (`X-Admin-Key`) | issue (token shown once) / revoke |
 | `POST /admin/policies`, `/admin/policies/{id}/confirm` | owner | draft → active policy |
+| `POST /admin/policies/compile` | owner | English mandate → policy draft (Phase 5, needs `GEMINI_API_KEY`) |
 | `GET /admin/approvals`, `POST /admin/approvals/{id}/approve\|reject`, `/admin/approvals/expire-due` | owner | approval queue |
 | `POST /webhooks/{rail}` | payment rail (HMAC signature) | payment outcome: settle or release |
 | `POST /admin/dev/clock` | owner, **dev only**, `make dev` (404 elsewhere) | move the app's clock for demos |
@@ -138,6 +143,28 @@ Claude Desktop ──stdio (MCP)──► python -m app.mcp_server ──HTTP + 
 | Revoked token | the **next** tool call fails, no restart |
 | Same key, same details / different amount | replayed safely / clear tool error, nothing paid twice |
 
+## Policy Compiler (Phase 5)
+```
+"₹300 a week on food, never after midnight..." ─► Gemini (proposes JSON) ─► strict checks ─► DRAFT ─► owner confirms
+```
+`POST /admin/policies/compile {agent_id, text}` (owner, `X-Admin-Key`) returns:
+- `policy_id` and `status: "draft"`: nothing is enforced until `POST /admin/policies/{id}/confirm`;
+- `policy`: the validated JSON (integer paise);
+- `summary`: plain-English lines **built by code from the validated policy**, not written by the LLM;
+- `assumed`: values the owner didn't state (e.g. the 06:00 in "never after midnight"), found by the LLM
+  **and** by a code check against the text, and marked "(assumed)" in the summary;
+- `not_enforced`: rules the policy format can't express ("no alcohol"), never dropped silently;
+- `warnings`: loose spots, e.g. "No approval step".
+
+Invalid output gets one retry, then **422 and nothing is stored**. A policy with no spending cap is
+rejected. Gemini down, rate-limited or not configured: **503**.
+
+### Policy Compiler accuracy
+Eval set: 50 hand-written mandates with expected JSON (`backend/evals/`), scored on exact match,
+field-level precision/recall/F1, first-try validity, correct rejections and wrongly rejected mandates.
+
+Results pending: run `make eval-compiler`.
+
 ## Tech stack
 Python 3.12 · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL 16 + pgvector · Redis ·
-pytest · MCP (`mcp` SDK v2) · Docker Compose · GitHub Actions
+pytest · MCP (`mcp` SDK v2) · Gemini API (REST, structured output) · Docker Compose · GitHub Actions
