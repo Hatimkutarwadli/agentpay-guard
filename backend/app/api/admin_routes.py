@@ -1,6 +1,7 @@
 """Owner-side endpoints (X-Admin-Key). The dashboard (Phase 6) will call these."""
 
-from datetime import timedelta
+from datetime import time, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
@@ -9,7 +10,7 @@ from sqlalchemy import select
 
 from app.agents import service as agents
 from app.agents.tokens import ALL_SCOPES
-from app.api.agent_routes import serialize
+from app.api.agent_routes import serialize_loaded
 from app.api.deps import now, require_admin
 from app.payments import service as payments
 from app.payments.models import Approval, ApprovalStatus, PaymentRequest
@@ -111,9 +112,11 @@ async def list_approvals(request: Request, status_filter: str = "pending") -> li
                 .order_by(Approval.id)
             )
         ).all()
+        # serialize_loaded: with the merchant's (checked) name, so the summary isn't
+        # "merchant 1 (unknown)".
         return [
             {
-                **serialize(pr, approval),
+                **await serialize_loaded(session, pr),
                 # Agent-written text: display it as plain text, never render or execute it.
                 "purpose_untrusted": pr.purpose,
             }
@@ -135,7 +138,7 @@ async def _decide(request: Request, approval_id: int, action: str) -> JSONRespon
             else:
                 approval = await payments.reject(session, approval_id, now(request))
             pr = await session.get(PaymentRequest, approval.payment_request_id)
-            payload = serialize(pr, approval) | {"note": approval.note}
+            payload = await serialize_loaded(session, pr) | {"note": approval.note}
     except payments.NotFound as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
     except payments.InvalidTransition as exc:
@@ -162,3 +165,35 @@ async def reject(approval_id: int, request: Request) -> JSONResponse:
 async def expire_due(request: Request) -> dict:
     count = await payments.expire_due(request.app.state.sessionmaker, now(request))
     return {"expired": count}
+
+
+class DevClockBody(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    offset_minutes: int | None = Field(default=None, ge=0, le=60 * 24 * 30)
+    at_local: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+@router.post("/dev/clock")
+async def set_dev_clock(body: DevClockBody, request: Request) -> dict:
+    """DEV ONLY: move the app's clock, e.g. {"at_local": "01:00"} for the 1 am demo, or
+    {"offset_minutes": 0} to go back to real time. 404 outside APP_ENV=dev."""
+    dev_clock = getattr(request.app.state, "dev_clock", None)
+    if dev_clock is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+    if (body.offset_minutes is None) == (body.at_local is None):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "give offset_minutes or at_local"
+        )
+    tz = request.app.state.settings.ledger_timezone
+    if body.at_local is not None:
+        hh, mm = map(int, body.at_local.split(":"))
+        dev_clock.jump_to_local(time(hh, mm), tz)
+    else:
+        dev_clock.offset = timedelta(minutes=body.offset_minutes)
+    current = dev_clock()
+    return {
+        "offset_minutes": int(dev_clock.offset.total_seconds() // 60),
+        "now": current.isoformat(),
+        "now_local": current.astimezone(ZoneInfo(tz)).strftime("%a %H:%M"),
+    }

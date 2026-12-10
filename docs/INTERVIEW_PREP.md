@@ -288,3 +288,84 @@ get out of sync: a payment saved but its job lost. Here, if the payment is commi
   transaction per approval.
 - **Result:** 8 findings checked, all fixed, each with a test. Lesson: signatures prove *who* sent a
   message, but you still have to check it's the *right* sender for *this* payment.
+
+---
+
+## Phase 4: MCP server and demo store
+
+### Q1. "What is MCP, and how does your MCP server work?" (likely question)
+MCP (Model Context Protocol) is a standard way to give an AI app like Claude Desktop "tools" it can
+call. My MCP server offers six tools, such as `request_payment` and `get_payment_status`. It is
+deliberately thin: it just calls my own payment API over HTTP with one agent token. It has no database
+access and makes no decisions; the API decides everything with normal code. So if I revoke the token,
+the very next tool call fails, and the AI never sees any payment credentials.
+
+### Q2. "Can an agent get around your limits, for example by splitting a payment?" (likely question)
+It could have: ₹220 needs my approval, but two payments of ₹110 each didn't. Telling the agent "don't
+split" in the tool description is only a request, so I added a rule to the policy engine instead.
+Payments to the **same merchant in the last 15 minutes** are added together for the approval threshold,
+so the second ₹110 goes to the owner for approval. Failed or rejected payments don't count, because
+their money was given back. Over-budget payments are still blocked by the weekly budget, whatever the
+agent tries.
+
+### Q3. "The AI reads your API's responses. How do you stop prompt injection through them?" (likely question)
+I never send untrusted text back to the model. The agent's own `purpose` text is never echoed. A
+payment provider's error message is replaced by a fixed code, `rail_declined`. Merchant names must be
+short plain text, with no newlines, colons or quotes that could fake a "SYSTEM:" line. Every response
+also has a `summary` sentence my server builds from its own numbers, like "₹120 to SnackKart: PAID
+(settled).", and the tool tells the agent to repeat it word for word. My tests send a marker string as
+the purpose and check it never comes out of any of the six tools.
+
+### Q4. "How do you test an MCP server without a real AI?" (why)
+The MCP SDK has an in-memory `Client`, which can call my tools exactly as Claude Desktop would. I
+connect it to the MCP server, and the MCP server to the real FastAPI app through an in-process
+HTTP transport. So one test goes through MCP input checks, auth, the policy engine and the ledger, with
+no network and no AI. That makes the tests deterministic: the three demo scenarios (allowed, needs
+approval, blocked) are 3 tests that run in about a second. One more test starts the real program to
+check it refuses to run without a token.
+
+### Q5. "How do you demo a 'blocked after midnight' rule at 3 pm, and is that safe?" (why)
+The whole app reads time from one clock object that I pass in, and tests already used a fake one. For
+demos, I added a dev-only clock that can be moved, for example to "01:00", through an admin endpoint. So
+the real policy code runs, not a fake demo path. Moving time in a payment system is dangerous, so outside
+dev the endpoint doesn't exist (404) and the app refuses to start with a clock offset set.
+
+### STAR 1. A new safety rule changed what my oldest race test meant (real, Phase 4)
+- **Situation:** my Phase 2 race test sends 20 payments of ₹100 at once against a ₹300 weekly budget and
+  expected exactly 3 "allow". After I added the split-payment rule, it failed.
+- **Task:** decide whether the new rule broke the money safety or only changed the test's expectations.
+- **Action:** all 20 go to the same merchant within seconds, so after the first ₹100, the next ones are
+  "₹100 plus ₹100 already paid here", which is above ₹150 and now needs approval. The money check still
+  held: the wallet showed ₹700 free and ₹300 held, and 17 were blocked. I changed the assertion to
+  "allow + needs approval == 3". In three older tests that make several payments at one shop, I moved the
+  test clock 16 minutes between payments, so they still test what they were written for.
+- **Result:** the race test still proves "no overspend" (3 get through, 17 blocked, exactly ₹300
+  held), and it now covers the split rule too. Lesson: when an old test fails after a new rule, check what
+  the test is *protecting* before changing it.
+
+### STAR 2. My own boundary tests were wrong, not the code (real, Phase 4)
+- **Situation:** I wrote the split-rule tests before running them, and three failed.
+- **Task:** find out whether the rule or the tests were wrong.
+- **Action:** I checked each one against the rule's exact wording. (1) I expected ₹40 + ₹110 = ₹150 to
+  need approval, but the rule is "*above* ₹150", so exactly ₹150 is allowed. I changed it to ₹40.01 and
+  kept ₹40 as the "exactly at the limit" case. (2) I expected a payment exactly 15 minutes later to be
+  outside the window, but the window includes its edge. Now the test checks 15:00 (inside) and 15:01
+  (outside). (3) One test used amounts so big that the weekly budget blocked them first, so it wasn't
+  testing the split rule at all. Smaller amounts fixed it.
+- **Result:** all 5 split-rule tests pass and now pin both edges exactly (`test_split_rule_in_the_engine`,
+  `test_other_merchants_and_later_payments_are_not_affected`). Lesson: write boundary tests on purpose,
+  for *at* the limit and *just past* it, and make sure no other rule fires first.
+
+### STAR 3. A timeout could have made the AI pay twice (real, Phase 4)
+- **Situation:** an independent reviewer read my MCP server. When the API didn't answer, every error
+  told the AI "the guard is unavailable, tell the user".
+- **Task:** decide whether that was really unsafe, and fix it without trusting the AI to be careful.
+- **Action:** it was. A timeout can happen *after* the API has already held the money. An AI told only
+  "unavailable" may try again later with a *new* idempotency key, and a new key is a new payment. I
+  split the errors: "connection refused" means the request never arrived, so "unavailable" is true. Any
+  other failure on a payment call now says "this may or may not have been made; retry with the SAME
+  key". The same key can never pay twice (Phase 2 idempotency).
+- **Result:** `test_no_answer_on_a_payment_means_outcome_unknown` covers 4 cases (timeout, dropped
+  connection, refused connection, and a timeout on a read-only tool). The same review gave 9 more
+  findings; I checked each against the code and fixed 8 (DESIGN D4.9). Lesson: in payments, "I don't
+  know" is a separate state from "it failed", and the error message has to say which one.

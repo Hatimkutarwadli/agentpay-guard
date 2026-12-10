@@ -4,7 +4,8 @@ A guardrail and payment layer for AI agents. Agents can pay on your behalf throu
 but only inside plain-English spending mandates you set. Every payment is recorded in a
 tamper-evident double-entry ledger, and you can revoke an agent's access at any time.
 
-> **Status:** Phase 3 (payment execution, rails, webhooks) complete. See [`docs/SPEC.md`](docs/SPEC.md) for the full
+> **Status:** Phase 4 (MCP server + demo store) complete: connect Claude Desktop with
+> [`docs/CLAUDE_DESKTOP.md`](docs/CLAUDE_DESKTOP.md). See [`docs/SPEC.md`](docs/SPEC.md) for the full
 > plan and [`docs/DESIGN.md`](docs/DESIGN.md) for design decisions.
 
 ## Quick start
@@ -67,11 +68,14 @@ in the database; the rest is Python CPU. See `docs/DESIGN.md` D1.12 for the anal
 |---|---|---|
 | `POST /v1/payment-requests` | agent (Bearer) | decide + hold; idempotent (201 new, 200 replay, 409 conflict) |
 | `GET /v1/payment-requests/{id}` | agent | status of the agent's own request |
+| `GET /v1/payment-requests?limit=` | agent | its own recent requests, newest first (Phase 4) |
+| `GET /v1/merchants`, `/v1/merchants/{id}/catalogue` | agent | demo store (Phase 4) |
 | `GET /v1/limits` | agent | budget used / remaining this period |
 | `POST /admin/agents`, `/admin/agents/{id}/revoke` | owner (`X-Admin-Key`) | issue (token shown once) / revoke |
 | `POST /admin/policies`, `/admin/policies/{id}/confirm` | owner | draft → active policy |
 | `GET /admin/approvals`, `POST /admin/approvals/{id}/approve\|reject`, `/admin/approvals/expire-due` | owner | approval queue |
 | `POST /webhooks/{rail}` | payment rail (HMAC signature) | payment outcome: settle or release |
+| `POST /admin/dev/clock` | owner, **dev only**, `make dev` (404 elsewhere) | move the app's clock for demos |
 
 | Phase 2 check | Result |
 |---|---|
@@ -107,6 +111,33 @@ authorized ──worker──► executing ──rail: succeeded──► settle
 | Agent revoked after authorization, before execution | **not sent**, hold released |
 | Real dev server, worker on: ₹120 and a declined ₹50.13 | settled / failed in **~1.4 s**, no manual steps |
 
+## MCP server and demo store (Phase 4)
+```
+Claude Desktop ──stdio (MCP)──► python -m app.mcp_server ──HTTP + agent token──► Guard API
+```
+- **Thin by design:** the MCP server (`mcp` SDK v2, `MCPServer`) calls the Guard API with one revocable
+  agent token. It has no database access and makes no decisions.
+- **Six tools:** `get_spending_limits`, `list_merchants`, `get_catalogue`, `request_payment`,
+  `get_payment_status` (can wait up to 10 s for a final state), `list_recent_payments`.
+  - **Strict inputs:** integer paise only, and an idempotency key of 8–64 safe characters.
+  - **Descriptions say what not to do:** don't retry a block smaller, don't split, don't switch
+    merchants.
+- **Nothing untrusted goes back to the model:** the agent's `purpose` is never echoed, a rail failure is
+  a fixed `failure_code`, and merchant names must be plain text. Every response has a server-built
+  `summary`, such as "₹120 to SnackKart: PAID (settled).".
+- **Split-payment rule:** payments to the same merchant within 15 minutes are added together for the
+  approval threshold, so ₹220 can't be sneaked through as 2 × ₹110.
+- **Dev-only clock:** `POST /admin/dev/clock {"at_local": "01:00"}` demos the night-time block at any
+  hour. It's off unless `DEV_CLOCK_ENABLED=true` (`make dev` sets it) and refused outside `APP_ENV=dev`.
+
+| Phase 4 check (in-memory MCP client → real API) | Result |
+|---|---|
+| ₹120 at 9 pm / ₹220 / ₹120 at 1 am | **settled** / **needs approval → approved → settled** / **blocked** (`time_windows.deny`) |
+| 2 × ₹110 to the same merchant within 15 min | second one **needs approval** (`approval_threshold_paise.split`) |
+| Marker string sent as `purpose` | never returned by **any of the 6 tools** |
+| Revoked token | the **next** tool call fails, no restart |
+| Same key, same details / different amount | replayed safely / clear tool error, nothing paid twice |
+
 ## Tech stack
 Python 3.12 · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL 16 + pgvector · Redis ·
-pytest · Docker Compose · GitHub Actions
+pytest · MCP (`mcp` SDK v2) · Docker Compose · GitHub Actions

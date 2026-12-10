@@ -3,9 +3,10 @@
 _Last updated: 2026-12-10_
 
 ## Current phase
-**Phase 3: Payment orchestration + rails. DONE** (2026-12-10; committed and pushed on `main`; CI result to be
-confirmed by Hatim).
-**Next: Phase 4** (MCP server + demo store). Not started: propose a plan and wait for "go".
+**Phase 4: MCP server + demo store. DONE in code** (2026-12-10; committed and pushed on `main`).
+One acceptance item needs Hatim: run the 3 demo scenarios from **Claude Desktop** using
+`docs/CLAUDE_DESKTOP.md` (everything up to that is verified, including the real server over stdio).
+**Next: Phase 5 (Policy Compiler)**: propose a plan, wait for "go".
 
 Repo: https://github.com/Hatimkutarwadli/agentpay-guard (private, remote `origin`, branch `main`).
 Phases 0–2 done, CI green (Phase 2 confirmed by Hatim 2026-12-07).
@@ -23,6 +24,9 @@ Phases 0–2 done, CI green (Phase 2 confirmed by Hatim 2026-12-07).
 8. Phase 3 (Hatim, 2026-12-07): (A) job queue = the payment_requests table (SKIP LOCKED), not Redis;
    (B) Razorpay adapter tested against a mocked server only (RazorpayX Payouts); (C) keep state names,
    add settled/failed. Design: DESIGN.md D3.1–D3.11 (D3.10 revocation at execution, D3.11 code-review fixes).
+9. Phase 4 (Hatim, 2026-12-10, "Go"): (A) mcp SDK v2 `MCPServer`; (B) split-payment rule (same merchant,
+   15 min, added together for the approval threshold); (C) dev-only movable clock; (D) six tools.
+   Design: DESIGN.md D4.1–D4.9 (D4.9 review fixes).
 
 ## Phase 2 acceptance status (all checked by running)
 - [x] 30+ policy test cases pass: `test_policy_engine.py` has 44 tests (36 table-driven rule cases,
@@ -70,12 +74,49 @@ Hatim asked for 2–3 sessions at once. Rules used so nothing broke: each sessio
 PROGRESS), and only the main session ran tests (the test DB is wiped between tests, so two runs at once
 would corrupt each other). The review found 8 issues, all checked and fixed with tests (DESIGN D3.11).
 
-## Notes for Phase 4
-- The MCP server wraps the agent API (`/v1/payment-requests`, `/v1/payment-requests/{id}`, `/v1/limits`).
-  `list_recent_payments` needs a new `GET /v1/payment-requests?limit=` endpoint.
-- Payments now finish on their own (worker on by default in dev): a request goes authorized → executing →
-  settled/failed within ~1–2 s on the simulated rail. MCP `get_payment_status` can just poll.
-- Amounts ending in `13` paise fail on the simulated rail: handy for demoing a failed payment.
+## What Phase 4 added
+- `app/mcp_server/` (`server.py`: 6 tools on `MCPServer`; `__main__.py`: `python -m app.mcp_server`,
+  stdio, token from `AGENTPAY_AGENT_TOKEN`, API from `AGENTPAY_API_URL`). A thin HTTP client of the API.
+- New agent endpoints: `GET /v1/payment-requests?limit=`, `GET /v1/merchants`,
+  `GET /v1/merchants/{id}/catalogue`; every payment response has `merchant_name`, `summary`,
+  `execution.failure_code`; never `purpose` or raw rail text.
+- `app/policy/engine.py`: split rule (`SPLIT_WINDOW`, rule `approval_threshold_paise.split`).
+- `app/devclock.py` + `POST /admin/dev/clock` (only with `APP_ENV=dev` and `DEV_CLOCK_ENABLED=true`;
+  `make dev` sets the latter via `backend/dev.env`).
+- `app/merchants.py`: catalogues, `SAFE_NAME` checked at seeding and on every read.
+- `docs/CLAUDE_DESKTOP.md`: step-by-step Claude Desktop setup + the 3 scenarios.
+- No migration (dev DB stays at 0004).
+
+## Phase 4 acceptance status
+- [x] MCP server exposing the tools: 6 tools listed by a real stdio client (`python -m app.mcp_server`
+      launched as a subprocess, the way Claude Desktop launches it) against the real dev server:
+      ₹120 → allow → settled in under 10 s; ₹99,999 → blocked with a reason; injected purpose never echoed.
+- [x] The 3 scenarios via the in-memory MCP client: `test_demo_allow_then_settled`,
+      `test_demo_needs_approval_then_owner_approves`, `test_demo_blocked_at_1am_with_the_reason`.
+- [x] SnackKart catalogue: `get_catalogue` (smoke + `test_merchants_and_catalogue`).
+- [x] Claude Desktop config snippet: `docs/CLAUDE_DESKTOP.md`.
+- [ ] **End to end from Claude Desktop: Hatim to run** (`docs/CLAUDE_DESKTOP.md`).
+- [x] Full suite in the Linux container: **337 passed** (2026-12-10). `ruff check` + `ruff format` clean.
+      Dev chain verifies (19 entries).
+
+## Open question for Hatim (Phase 4)
+- **Demo numbers (DESIGN D4.8):** ₹120 + ₹220 = ₹340 is over the ₹300 weekly demo budget, so the three
+  SPEC §3 scenarios only work in the order the guide uses (block → ₹120 → ₹220 a week later via the dev
+  clock). Keep that, or raise the demo budget (e.g. ₹500/week) in SPEC §3?
+
+## Notes for Phase 5 (Policy Compiler)
+- The compiler must produce the same `Policy` model the engine already uses (`app/policy/model.py`), as a
+  DRAFT that the owner confirms (`/admin/policies` → `/confirm`). The LLM never activates a policy.
+- The split rule needs no new policy field: it uses `approval_threshold_paise`.
+- Gemini model names go in config (`app/config.py`), not code.
+
+## Parallel sessions (how Phases 3–4 were built)
+Main session: code, SPEC, CLAUDE.md, PROGRESS. Docs session: DESIGN, INTERVIEW_PREP, README, guides.
+Reviewer session: read-only. An MCP session owned `app/mcp_server/` and its test only.
+Two sessions never run tests on the same DB: the second uses `agentpay_test2` + Redis DB 2
+(created by `infra/postgres-init/01-create-test-db.sql`; on an existing volume run
+`docker exec <postgres> psql -U agentpay -c "CREATE DATABASE agentpay_test2 OWNER agentpay;"`).
+Point it there with `-e TEST_DATABASE_URL=...agentpay_test2 -e TEST_REDIS_URL=redis://redis:6379/2`.
 
 ## Known environment issue (Hatim's laptop)
 Windows Defender and Malwarebytes scan every Python file on import (10–30 s per `uv run`). Fix (Hatim,
@@ -98,8 +139,9 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
 ## Waiting on Hatim
 - Commit history was rewritten on 2026-12-07 to remove Claude co-author trailers (force-pushed).
   Any other clone must `git fetch && git reset --hard origin/main`.
-- Confirm CI is green for the Phase 3 commit.
-- "Start phase 4" when ready.
+- Confirm CI is green for the Phase 3 and Phase 4 commits.
+- Run the Claude Desktop demo (`docs/CLAUDE_DESKTOP.md`) and answer the demo-numbers question above.
+- "Start phase 5" when ready.
 - Optional: antivirus exclusions; `winget install GitHub.cli` + `gh auth login` so Claude can watch CI.
 
 ## How to run
@@ -109,6 +151,7 @@ make install   # uv sync
 make migrate   # dev DB → 0004
 make seed      # demo user + merchants + ₹1,000 (prints user_id and merchant ids)
 make test
-make dev       # http://localhost:8000/docs  (admin key: dev-admin-key-change-me)
+make dev       # http://127.0.0.1:8000/docs  (admin key: dev-admin-key-change-me; dev clock on)
+cd backend && uv run python -m app.mcp_server   # MCP over stdio (needs AGENTPAY_AGENT_TOKEN); see docs/CLAUDE_DESKTOP.md
 make verify-chain
 ```

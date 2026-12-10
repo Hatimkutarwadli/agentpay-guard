@@ -120,6 +120,7 @@ Evaluation rules (decided 2026-12-05):
 - `request_payment(merchant_id, amount_paise, purpose, idempotency_key)` → decision + payment_request_id
 - `get_payment_status(payment_request_id)`
 - `list_recent_payments(limit)`
+- `list_merchants()` and `get_catalogue(merchant_id)` (added in Phase 4 for the demo store)
 
 Agents never see payment credentials. Tool descriptions must tell the agent that blocked
 payments must not be retried with modified amounts to slip under limits. (The engine also
@@ -182,10 +183,20 @@ Decided 2026-12-07 (details in DESIGN.md D3.x):
 - Revoking an agent also stops its authorized payments that haven't been sent yet (found 2026-12-10).
 
 ### Phase 4 — MCP server + demo store (1 day)
-FastMCP server exposing the 4 tools, a mock "SnackKart" merchant catalogue, and the Claude
+MCP server (`mcp` SDK v2 `MCPServer`) exposing the 4 tools, a mock "SnackKart" merchant catalogue, and the Claude
 Desktop config snippet.
 **Done when:** the 3 demo scenarios from §3 (allow, needs approval, block) work end to end
 from Claude Desktop.
+Decided 2026-12-10 (details in DESIGN.md D4.x):
+- **(A)** Built on the `mcp` SDK v2 (`MCPServer`); "FastMCP" was renamed in v2.
+- **(B) Split-payment rule:** payments by the same agent to the same merchant within 15 minutes are
+  added together for the approval threshold (rule `approval_threshold_paise.split`), so ₹220 can't
+  be paid as 2 × ₹110 to avoid approval.
+- **(C) Dev-only movable clock** (`POST /admin/dev/clock`, refused outside `APP_ENV=dev`) so the
+  "₹120 at 1 am → blocked" demo can be shown at any time of day.
+- **(D) Six tools:** the four in §7 plus `list_merchants` and `get_catalogue` for the demo store.
+- Agent responses never contain the agent's `purpose` or the rail's raw failure text (a fixed
+  `failure_code` instead), and carry a server-built `summary` line.
 
 ### Phase 5 — Policy Compiler (1 day)
 English → policy JSON with schema validation, a plain-English summary for confirmation, and

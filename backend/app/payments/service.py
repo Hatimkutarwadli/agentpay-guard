@@ -40,7 +40,15 @@ from app.ledger.domain import canonical_json
 from app.ledger.models import JournalEntry, Posting
 from app.merchants import Merchant
 from app.payments.models import Approval, ApprovalStatus, PaymentRequest, RequestState
-from app.policy.engine import Decision, Evaluation, MerchantFacts, Reason, RequestFacts, evaluate
+from app.policy.engine import (
+    SPLIT_WINDOW,
+    Decision,
+    Evaluation,
+    MerchantFacts,
+    Reason,
+    RequestFacts,
+    evaluate,
+)
 from app.policy.model import Policy
 from app.policy.periods import period_bounds
 from app.policy.service import active_policy
@@ -103,20 +111,27 @@ async def lock_agent(session: AsyncSession, agent_id: int) -> None:
 
 
 async def usage_in_period(
-    session: AsyncSession, agent_id: int, start: datetime, end: datetime
+    session: AsyncSession,
+    agent_id: int,
+    start: datetime,
+    end: datetime | None,
+    merchant_id: int | None = None,
+    exclude_request_id: int | None = None,
 ) -> int:
     """Money this agent has used in [start, end): holds minus releases, from the ledger.
 
     A settle moves money from 'held' to 'spent' but doesn't change the total used, so
     holds − releases = active holds + settled spend. Requests count in the period they
-    were *made* in.
+    were *made* in. `end=None` means no upper bound; `merchant_id` narrows it to one merchant
+    (the split-payment rule); `exclude_request_id` leaves one request out (the approval
+    re-check, so a request's own hold isn't counted against itself).
     """
     signed = case(
         (JournalEntry.kind == "hold", Posting.amount_paise),
         (JournalEntry.kind == "release", -Posting.amount_paise),
         else_=0,
     )
-    total = await session.scalar(
+    query = (
         select(func.coalesce(func.sum(signed), 0))
         .select_from(JournalEntry)
         .join(PaymentRequest, PaymentRequest.id == JournalEntry.payment_request_id)
@@ -124,11 +139,16 @@ async def usage_in_period(
         .where(
             PaymentRequest.agent_id == agent_id,
             PaymentRequest.created_at >= start,
-            PaymentRequest.created_at < end,
             Posting.direction == "debit",  # each hold/release has exactly one debit line
         )
     )
-    return int(total)
+    if end is not None:
+        query = query.where(PaymentRequest.created_at < end)
+    if exclude_request_id is not None:
+        query = query.where(PaymentRequest.id != exclude_request_id)
+    if merchant_id is not None:
+        query = query.where(PaymentRequest.merchant_id == merchant_id)
+    return int(await session.scalar(query))
 
 
 async def _merchant_facts(session: AsyncSession, merchant_id: int) -> MerchantFacts | None:
@@ -143,14 +163,28 @@ async def _evaluate(
     merchant_id: int,
     amount: int,
     now: datetime,
-    usage_offset: int = 0,
+    exclude_request_id: int | None = None,
 ) -> Evaluation:
     usage = 0
     if policy.budget is not None:
         start, end = period_bounds(now, policy.budget.period, policy.timezone)
-        usage = await usage_in_period(session, agent_id, start, end) + usage_offset
+        usage = await usage_in_period(
+            session, agent_id, start, end, exclude_request_id=exclude_request_id
+        )
+    # Same merchant, last 15 minutes up to now (split-payment rule). `end=now` so requests
+    # stamped in the future (a dev clock moved back) never count as "recent".
+    recent = 0
+    if policy.approval_threshold_paise is not None:
+        recent = await usage_in_period(
+            session,
+            agent_id,
+            now - SPLIT_WINDOW,
+            now + timedelta(microseconds=1),
+            merchant_id=merchant_id,
+            exclude_request_id=exclude_request_id,
+        )
     merchant = await _merchant_facts(session, merchant_id)
-    return evaluate(policy, RequestFacts(merchant_id, amount), merchant, usage, now)
+    return evaluate(policy, RequestFacts(merchant_id, amount), merchant, usage, now, recent)
 
 
 def _blocked(rule: str, detail: str) -> Evaluation:
@@ -227,9 +261,13 @@ async def submit(
                 idempotency_key=f"pr:{pr.id}:hold",
                 payment_request_id=pr.id,
             )
-        except ledger.InsufficientFunds as exc:
+        except ledger.InsufficientFunds:
             # The policy allowed it, but the wallet itself doesn't have the money.
-            insufficient = Reason("wallet.insufficient_funds", Decision.BLOCK, str(exc))
+            # Fixed text: the ledger's message has the account code and exact balance, which
+            # an agent (and so the LLM) has no need to see.
+            insufficient = Reason(
+                "wallet.insufficient_funds", Decision.BLOCK, "the wallet doesn't have enough money"
+            )
             pr.decision = Decision.BLOCK.value
             pr.decision_reasons = [*evaluation.reasons_json(), insufficient.to_json()]
             pr.state = RequestState.BLOCKED.value
@@ -320,7 +358,9 @@ async def approve(
         evaluation = _blocked("policy.missing", "this agent no longer has an active policy")
     else:
         _, policy = found
-        # This request's own hold is already counted in usage; don't count it twice.
+        # Leave this request's own hold out of the usage, or it would count twice. Excluding
+        # it by id (not subtracting its amount) stays right even when the request was made in
+        # an earlier budget period or split window than `now`.
         evaluation = await _evaluate(
             session,
             pr.agent_id,
@@ -328,7 +368,7 @@ async def approve(
             pr.merchant_id,
             pr.amount_paise,
             now,
-            usage_offset=-pr.amount_paise,
+            exclude_request_id=pr.id,
         )
 
     if evaluation.decision is Decision.BLOCK:

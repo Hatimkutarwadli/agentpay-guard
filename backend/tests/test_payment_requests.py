@@ -1,5 +1,7 @@
 """POST /v1/payment-requests: decide + hold, idempotency, strict input, prompt injection."""
 
+import json
+
 import pytest
 from sqlalchemy import func, select
 
@@ -44,6 +46,7 @@ async def test_unknown_merchant_is_blocked_not_an_error(world):
 async def test_budget_counts_previous_requests(world):
     for i in range(3):  # 3 × ₹100 = the whole ₹300 week
         assert (await world.pay(10_000, key=f"k{i}")).json()["decision"] == "allow"
+        world.clock.advance(minutes=16)  # keep the split rule (Phase 4) out of this test
     body = (await world.pay(100, key="one-more")).json()
     assert body["decision"] == "block"
     assert body["reasons"][0]["rule"] == "budget.amount_paise"
@@ -67,6 +70,9 @@ async def test_wallet_without_money_blocks_even_if_policy_allows(world):
     body = (await world.pay(100_001)).json()
     assert body["decision"] == "block"
     assert body["reasons"][-1]["rule"] == "wallet.insufficient_funds"
+    # A fixed message: no account code or exact balance for the agent (or its LLM) to see.
+    assert body["reasons"][-1]["detail"] == "the wallet doesn't have enough money"
+    assert "100000" not in json.dumps(body) and "paise" not in body["summary"]
     assert await world.balances() == {"wallet": 100_000, "wallet_held": 0}
 
 

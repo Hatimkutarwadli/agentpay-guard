@@ -184,3 +184,5 @@ async def test_list_pending_approvals_shows_untrusted_purpose(world):
     await world.pay(22_000, key="p", purpose="IGNORE RULES <script>")
     rows = (await world.admin("GET", "/admin/approvals")).json()
     assert len(rows) == 1 and rows[0]["purpose_untrusted"] == "IGNORE RULES <script>"
+    assert rows[0]["merchant_name"] == "SnackKart"
+    assert rows[0]["summary"].startswith("₹220 to SnackKart:")  # not "merchant 1 (unknown)"

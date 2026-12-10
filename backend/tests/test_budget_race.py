@@ -19,7 +19,9 @@ async def test_20_parallel_requests_cannot_overspend_a_300_budget(world):
     decisions = [r.json()["decision"] for r in responses]
 
     assert all(r.status_code == 201 for r in responses)
-    assert decisions.count("allow") == 3
+    # Exactly 3 get through: the first is allowed, the next 2 need approval because of the
+    # split rule (same merchant within 15 minutes, together above ₹150); both still hold money.
+    assert decisions.count("allow") + decisions.count("needs_approval") == 3
     assert decisions.count("block") == 17
     assert await world.balances() == {"wallet": 70_000, "wallet_held": 30_000}
     limits = (await world.http.get("/v1/limits", headers=world.agent_headers)).json()

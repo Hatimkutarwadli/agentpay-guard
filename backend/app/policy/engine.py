@@ -10,7 +10,7 @@ and verified flag come from our own database.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
@@ -60,6 +60,10 @@ class Evaluation:
 
 _ADJ = {"day": "daily", "week": "weekly", "month": "monthly"}
 
+# Split-payment guard: payments to the same merchant within this window are added together
+# for the approval threshold, so ₹220 can't be paid as 2 × ₹110 to dodge the owner's approval.
+SPLIT_WINDOW = timedelta(minutes=15)
+
 
 def rupees(paise: int) -> str:
     """12050 → '₹120.50'. Display only; never used in arithmetic."""
@@ -74,11 +78,13 @@ def evaluate(
     merchant: MerchantFacts | None,
     usage_paise: int,
     now: datetime,
+    recent_merchant_paise: int = 0,
 ) -> Evaluation:
     """Check every rule and return the decision plus *all* the reasons that fired.
 
     `usage_paise` is what this agent has already used in the current budget period
     (active holds + settled spend, computed from the ledger by the caller).
+    `recent_merchant_paise` is what it has used at THIS merchant within SPLIT_WINDOW before now.
 
     Precedence: any block → BLOCK; else any needs_approval → NEEDS_APPROVAL; else ALLOW.
     """
@@ -161,6 +167,21 @@ def evaluate(
                 "approval_threshold_paise",
                 Decision.NEEDS_APPROVAL,
                 f"{rupees(amount)} is above the approval threshold of "
+                f"{rupees(policy.approval_threshold_paise)}",
+            )
+        )
+    elif (
+        policy.approval_threshold_paise is not None
+        and recent_merchant_paise > 0
+        and amount + recent_merchant_paise > policy.approval_threshold_paise
+    ):
+        minutes = int(SPLIT_WINDOW.total_seconds() // 60)
+        reasons.append(
+            Reason(
+                "approval_threshold_paise.split",
+                Decision.NEEDS_APPROVAL,
+                f"{rupees(amount)} plus {rupees(recent_merchant_paise)} already paid to this "
+                f"merchant in the last {minutes} minutes is above the approval threshold of "
                 f"{rupees(policy.approval_threshold_paise)}",
             )
         )

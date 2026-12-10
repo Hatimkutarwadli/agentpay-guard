@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     razorpay_account_number: str | None = None  # the RazorpayX account money is paid from
     razorpay_fund_account_id: str | None = None  # demo: every merchant is paid to this one
 
+    # Dev-only demo aid: a movable clock (see app/devclock.py). Off unless asked for, even in
+    # dev, so a deployment that forgets APP_ENV (default "dev") doesn't get a time machine.
+    # `make dev` turns it on (backend/dev.env). Both are refused outside dev.
+    dev_clock_enabled: bool = False
+    dev_clock_offset_minutes: int = 0
+
     @model_validator(mode="after")
     def _no_default_secrets_outside_dev(self) -> "Settings":
         # The defaults are public (they're in this file). Outside dev/test, starting with one
@@ -64,4 +70,9 @@ class Settings(BaseSettings):
             for name in ("admin_api_key", "sim_webhook_secret"):
                 if getattr(self, name) == type(self).model_fields[name].default:
                     raise ValueError(f"{name.upper()} must be set when APP_ENV={self.app_env}")
+        if self.app_env != "dev":
+            if self.dev_clock_enabled:
+                raise ValueError("DEV_CLOCK_ENABLED is only allowed when APP_ENV=dev")
+            if self.dev_clock_offset_minutes:
+                raise ValueError("DEV_CLOCK_OFFSET_MINUTES is only allowed when APP_ENV=dev")
         return self

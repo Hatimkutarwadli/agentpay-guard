@@ -107,7 +107,7 @@ async def test_failed_payment_releases_the_hold(world):
         await world.deliver(e)
     body = await world.get(pr_id)
     assert body["state"] == "failed"
-    assert body["execution"]["failure_reason"] == "declined by the bank (simulated)"
+    assert body["execution"]["failure_code"] == "rail_declined"  # never the rail's own text
     assert await world.balances() == START
     assert await world.spent() == 0
     # And the budget comes back too: the release cancels the hold in "used".
@@ -365,6 +365,7 @@ async def test_webhook_and_reconciler_racing_settle_once(world):
 async def test_parallel_workers_never_send_a_payment_twice(world):
     for i in range(10):
         await authorized(world, amount=2_000, key=f"w{i}")
+        world.clock.advance(minutes=16)  # keep the split rule out of this test
     sent = sum(await asyncio.gather(*(world.execute() for _ in range(4))))
     # Same agent for all 10, so workers that find the agent lock busy skip and retry on the
     # next tick (try-lock, never wait). Drain like the real loop would:
@@ -396,6 +397,7 @@ async def test_whole_flow_with_the_real_background_worker(
         world = await build_world(sessionmaker, settings, clock, http)
         world.app = app
         ok = (await world.pay(12_000, key="auto")).json()["payment_request_id"]
+        clock.advance(minutes=16)  # keep the split rule out of this test
         bad = (await world.pay(5_013, key="auto-fail")).json()["payment_request_id"]
         for _ in range(200):
             states = {(await world.get(ok))["state"], (await world.get(bad))["state"]}

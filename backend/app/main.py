@@ -21,6 +21,7 @@ from app.api.agent_routes import router as agent_router
 from app.api.webhook_routes import router as webhook_router
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
+from app.devclock import OffsetClock
 from app.health import router as health_router
 from app.payments.executor import worker_loop
 from app.rails import build_rail, build_verifiers
@@ -35,6 +36,12 @@ def create_app(
     settings: Settings | None = None, clock: Callable[[], datetime] = _utc_now
 ) -> FastAPI:
     settings = settings or Settings()
+    # Movable demo clock: only in dev, only when switched on, and only when no test clock was
+    # passed in.
+    dev_clock = None
+    if clock is _utc_now and settings.app_env == "dev" and settings.dev_clock_enabled:
+        dev_clock = OffsetClock(_utc_now, timedelta(minutes=settings.dev_clock_offset_minutes))
+        clock = dev_clock
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -43,6 +50,7 @@ def create_app(
         redis = Redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
         app.state.settings = settings
         app.state.clock = clock
+        app.state.dev_clock = dev_clock  # None outside dev
         app.state.engine = engine
         app.state.sessionmaker = make_sessionmaker(engine)
         app.state.redis = redis
@@ -86,7 +94,7 @@ def create_app(
             await redis.aclose()
             await engine.dispose()
 
-    app = FastAPI(title="AgentPay Guard", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="AgentPay Guard", version="0.4.0", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(agent_router)
     app.include_router(admin_router)
