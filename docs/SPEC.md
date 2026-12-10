@@ -41,7 +41,7 @@ Claude Desktop / any agent
                    ├─ Explainer (RAG over rules + merchant policies)
                    └─ Approval Predictor (ML, opt-in auto-approve)
         ▼
-  PostgreSQL (+pgvector)   Redis (queue, rate limits)   React dashboard
+  PostgreSQL (+pgvector, job queue)   Redis (rate limits)   React dashboard
 ```
 
 ## 5. Data model (starting point; refine in DESIGN.md)
@@ -172,6 +172,14 @@ collecting payments, so its adapter is a best-effort demo, and its webhooks need
 (e.g. ngrok) to reach a local machine. Webhook signature verification and idempotent webhook handling.
 **Done when:** duplicate and out-of-order webhooks don't double-settle, and a failed payment
 releases its hold (wallet balance back to where it was, no spend recorded).
+Decided 2026-12-07 (details in DESIGN.md D3.x):
+- **(A) The job queue is the `payment_requests` table** (workers claim rows with
+  `FOR UPDATE SKIP LOCKED`), not Redis. Redis is used for rate limits only.
+- **(B) Razorpay is tested against a mocked server.** The adapter uses RazorpayX **Payouts** (we pay
+  merchants; Orders are for collecting). A live test-mode run needs test keys + a tunnel and is optional.
+- **(C) State names:** `authorized` plays "decided"; the request states are
+  `blocked | pending_approval | authorized | rejected | expired | executing | settled | failed`.
+- Revoking an agent also stops its authorized payments that haven't been sent yet (found 2026-12-10).
 
 ### Phase 4 — MCP server + demo store (1 day)
 FastMCP server exposing the 4 tools, a mock "SnackKart" merchant catalogue, and the Claude

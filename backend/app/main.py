@@ -5,19 +5,25 @@ Tests pass their own settings (test database, broken Redis URL, ...) and a contr
 clock instead of patching globals.
 """
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
+import httpx
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
 import app.models  # noqa: F401  (register every table before anything queries)
 from app.api.admin_routes import router as admin_router
 from app.api.agent_routes import router as agent_router
+from app.api.webhook_routes import router as webhook_router
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
 from app.health import router as health_router
+from app.payments.executor import worker_loop
+from app.rails import build_rail, build_verifiers
 from app.ratelimit import RateLimiter
 
 
@@ -41,17 +47,50 @@ def create_app(
         app.state.sessionmaker = make_sessionmaker(engine)
         app.state.redis = redis
         app.state.rate_limiter = RateLimiter(redis, settings.rate_limit_per_minute)
+
+        # The simulated rail delivers its webhooks to this same app, in-process, through the
+        # real webhook route (signature check included). No network or open port needed.
+        internal = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://internal"
+        )
+
+        async def send_to_self(body: bytes, headers: dict[str, str]) -> None:
+            await internal.post("/webhooks/simulated", content=body, headers=headers)
+
+        app.state.rail = build_rail(
+            settings, clock, sender=send_to_self if settings.worker_enabled else None
+        )
+        app.state.webhook_verifiers = build_verifiers(settings)
+        worker = None
+        if settings.worker_enabled:
+            worker = asyncio.create_task(
+                worker_loop(
+                    app.state.sessionmaker,
+                    app.state.rail,
+                    clock,
+                    poll_s=settings.worker_poll_s,
+                    reconcile_after=timedelta(seconds=settings.reconcile_after_s),
+                )
+            )
         try:
             yield
         finally:
-            # Shutdown: close pools cleanly so connections aren't leaked.
+            # Shutdown: stop the worker, then close pools cleanly so nothing is leaked.
+            if worker is not None:
+                worker.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await worker
+            if hasattr(app.state.rail, "aclose"):
+                await app.state.rail.aclose()
+            await internal.aclose()
             await redis.aclose()
             await engine.dispose()
 
-    app = FastAPI(title="AgentPay Guard", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="AgentPay Guard", version="0.3.0", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(agent_router)
     app.include_router(admin_router)
+    app.include_router(webhook_router)
     return app
 
 

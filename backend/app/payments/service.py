@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy import case, func, select, text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.models import Agent
 from app.agents.service import is_active
@@ -96,7 +96,7 @@ def request_hash(inp: RequestInput) -> str:
     return hashlib.sha256(canonical_json(payload).encode()).hexdigest()
 
 
-async def _lock_agent(session: AsyncSession, agent_id: int) -> None:
+async def lock_agent(session: AsyncSession, agent_id: int) -> None:
     await session.execute(
         text("SELECT pg_advisory_xact_lock(:ns, :id)"), {"ns": AGENT_LOCK_NS, "id": agent_id}
     )
@@ -167,7 +167,7 @@ async def submit(
 ) -> SubmitResult:
     """Decide a payment request and, if allowed or pending, hold the money. Doesn't commit."""
     req_hash = request_hash(inp)
-    await _lock_agent(session, agent.id)
+    await lock_agent(session, agent.id)
 
     existing = await session.scalar(
         select(PaymentRequest).where(
@@ -269,7 +269,7 @@ async def _load_for_update(
     if approval is None:
         raise NotFound(f"approval {approval_id} not found")
     pr = await session.get(PaymentRequest, approval.payment_request_id)
-    await _lock_agent(session, pr.agent_id)
+    await lock_agent(session, pr.agent_id)
     approval = await session.get(
         Approval, approval_id, with_for_update=True, populate_existing=True
     )
@@ -373,28 +373,44 @@ async def reject(session: AsyncSession, approval_id: int, now: datetime) -> Appr
     return approval
 
 
-async def expire_due(session: AsyncSession, now: datetime) -> int:
+async def expire_due(sm: async_sessionmaker[AsyncSession], now: datetime) -> int:
     """Sweeper: expire every pending approval past its deadline, and every approved one not
-    used within its execution window. Returns how many were expired. Doesn't commit."""
-    due = (
-        await session.scalars(
-            select(Approval.id).where(
-                ((Approval.status == ApprovalStatus.PENDING.value) & (Approval.expires_at <= now))
-                | (
-                    (Approval.status == ApprovalStatus.APPROVED.value)
-                    & (Approval.execute_before <= now)
+    used within its execution window. Returns how many were expired. Commits.
+
+    One transaction PER approval. Expiring one releases its hold, which takes the ledger lock
+    and keeps it until COMMIT. Going on to the next approval in the same transaction would mean
+    taking an agent lock while holding the ledger lock: the reverse of the lock order, and a
+    deadlock with any request for that agent (found in code review, Phase 3).
+    """
+    async with sm() as session:
+        due = (
+            await session.scalars(
+                select(Approval.id)
+                .where(
+                    (
+                        (Approval.status == ApprovalStatus.PENDING.value)
+                        & (Approval.expires_at <= now)
+                    )
+                    | (
+                        (Approval.status == ApprovalStatus.APPROVED.value)
+                        & (Approval.execute_before <= now)
+                    )
                 )
+                .order_by(Approval.id)
             )
-        )
-    ).all()
+        ).all()
     count = 0
     for approval_id in due:
-        approval, pr = await _load_for_update(session, approval_id)
-        if approval.status == ApprovalStatus.PENDING.value and now >= approval.expires_at:
-            await _expire(session, approval, pr, now, "not decided before expires_at")
-            count += 1
-        elif approval.status == ApprovalStatus.APPROVED.value and now >= approval.execute_before:
-            await _expire(session, approval, pr, now, "approved but not executed in time")
+        async with sm() as session, session.begin():
+            approval, pr = await _load_for_update(session, approval_id)
+            if not _is_due(approval, now):  # someone else got there first
+                continue
+            note = (
+                "not decided before expires_at"
+                if approval.status == ApprovalStatus.PENDING.value
+                else "approved but not executed in time"
+            )
+            await _expire(session, approval, pr, now, note)
             count += 1
     return count
 
@@ -435,12 +451,15 @@ async def begin_execution(
     Only an AUTHORIZED request can start. If it needed approval, the approval must be
     APPROVED and still inside its execution window. It's then CONSUMED, so it can't start
     twice. An approval used too late expires, its hold is released, and the request is
-    returned with state EXPIRED. Check `.state == "executing"` before paying.
+    returned with state EXPIRED. If the agent was revoked (or its token expired) after the
+    request was authorized, the request is REJECTED and its hold released: revoking an agent
+    stops payments that haven't left yet, not just new requests.
+    Check `.state == "executing"` before paying.
     """
     pr = await session.get(PaymentRequest, payment_request_id)
     if pr is None:
         raise NotFound(f"payment request {payment_request_id} not found")
-    await _lock_agent(session, pr.agent_id)
+    await lock_agent(session, pr.agent_id)
     pr = await session.get(
         PaymentRequest, payment_request_id, with_for_update=True, populate_existing=True
     )
@@ -450,6 +469,23 @@ async def begin_execution(
     approval = await session.scalar(
         select(Approval).where(Approval.payment_request_id == pr.id).with_for_update()
     )
+    agent = await session.get(Agent, pr.agent_id)
+    if not is_active(agent, now):
+        reason = Reason(
+            "agent.inactive", Decision.BLOCK, "the agent was revoked or expired before execution"
+        )
+        if approval is not None:
+            approval.status = ApprovalStatus.REJECTED.value
+            approval.decided_by = "system"
+            approval.decided_at = now
+            approval.note = "agent revoked or expired before execution"
+        pr.state = RequestState.REJECTED.value
+        pr.decision_reasons = [*pr.decision_reasons, reason.to_json()]
+        pr.updated_at = now
+        await _release_hold(session, pr)
+        await session.flush()
+        return pr
+
     if approval is not None:
         if approval.status != ApprovalStatus.APPROVED.value:
             raise NotExecutable(f"approval is {approval.status}")

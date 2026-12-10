@@ -4,7 +4,7 @@ A guardrail and payment layer for AI agents. Agents can pay on your behalf throu
 but only inside plain-English spending mandates you set. Every payment is recorded in a
 tamper-evident double-entry ledger, and you can revoke an agent's access at any time.
 
-> **Status:** Phase 2 (agents, policies, approvals) complete. See [`docs/SPEC.md`](docs/SPEC.md) for the full
+> **Status:** Phase 3 (payment execution, rails, webhooks) complete. See [`docs/SPEC.md`](docs/SPEC.md) for the full
 > plan and [`docs/DESIGN.md`](docs/DESIGN.md) for design decisions.
 
 ## Quick start
@@ -71,6 +71,7 @@ in the database; the rest is Python CPU. See `docs/DESIGN.md` D1.12 for the anal
 | `POST /admin/agents`, `/admin/agents/{id}/revoke` | owner (`X-Admin-Key`) | issue (token shown once) / revoke |
 | `POST /admin/policies`, `/admin/policies/{id}/confirm` | owner | draft → active policy |
 | `GET /admin/approvals`, `POST /admin/approvals/{id}/approve\|reject`, `/admin/approvals/expire-due` | owner | approval queue |
+| `POST /webhooks/{rail}` | payment rail (HMAC signature) | payment outcome: settle or release |
 
 | Phase 2 check | Result |
 |---|---|
@@ -78,6 +79,33 @@ in the database; the rest is Python CPU. See `docs/DESIGN.md` D1.12 for the anal
 | Revoked token | refused on the very next request |
 | Expired approval | can't be executed; its hold is released |
 | 5 prompt-injection purposes | identical decision and reasons |
+
+## Payment execution (Phase 3)
+```
+authorized ──worker──► executing ──rail: succeeded──► settled   (held → spent)
+                            └────rail: failed───────► failed    (hold released)
+```
+- **Worker:** claims authorized payments from the payments table (`FOR UPDATE SKIP LOCKED`), commits
+  the attempt *before* calling the rail, and never calls the rail inside a DB transaction.
+- **Webhooks:** HMAC-SHA256 on the raw body (the simulated rail also signs a timestamp; 5-min window).
+  Duplicates and out-of-order events are safe: event-id dedupe + final states + fixed ledger keys.
+  Contradictions (e.g. "failed" after "settled", wrong amount, wrong rail) are recorded as anomalies,
+  never applied. Only the active rail has a webhook endpoint.
+- **Revocation** stops payments that haven't been sent yet, not just new requests.
+- **Reconciler:** asks the rail about payments that went quiet, and re-sends with the same idempotency
+  key if the rail never saw them.
+- **Rails:** `SimulatedRail` (default; amounts ending in `.13` fail) and `RazorpayTestRail`
+  (RazorpayX Payouts, test keys only: live keys are refused).
+
+| Phase 3 check | Result |
+|---|---|
+| 10 parallel copies of the same webhook | **settled once** (1 applied, 9 duplicates) |
+| All 6 delivery orders of processing / succeeded / duplicate | **settled once** every time |
+| Failed payment | wallet back to **₹1,000**, spend **₹0** |
+| Rail timed out *after* creating the payment | reconciler settles it, **exactly 1 rail payment** |
+| Forged, tampered or stale (>5 min) webhook | **401**, nothing changes |
+| Agent revoked after authorization, before execution | **not sent**, hold released |
+| Real dev server, worker on: ₹120 and a declined ₹50.13 | settled / failed in **~1.4 s**, no manual steps |
 
 ## Tech stack
 Python 3.12 · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL 16 + pgvector · Redis ·

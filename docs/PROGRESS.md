@@ -1,14 +1,14 @@
 # Progress — read this first in every new session
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-10_
 
 ## Current phase
-**Phase 2: Agents, policies, approvals. DONE** (committed and pushed on `main`; CI green).
-**Next: Phase 3** (execution: simulated rail + Razorpay test mode, settle/release, webhooks). Not started:
-propose a plan and wait for "go".
+**Phase 3: Payment orchestration + rails. DONE** (2026-12-10; committed and pushed on `main`; CI result to be
+confirmed by Hatim).
+**Next: Phase 4** (MCP server + demo store). Not started: propose a plan and wait for "go".
 
 Repo: https://github.com/Hatimkutarwadli/agentpay-guard (private, remote `origin`, branch `main`).
-Phases 0, 1 and 2 are done; CI green for all (Phase 2 confirmed by Hatim 2026-12-07).
+Phases 0–2 done, CI green (Phase 2 confirmed by Hatim 2026-12-07).
 
 ## Decisions made
 1. **Tooling:** uv + GNU make (winget, in `%LOCALAPPDATA%\Microsoft\WinGet\Links`).
@@ -20,6 +20,9 @@ Phases 0, 1 and 2 are done; CI green for all (Phase 2 confirmed by Hatim 2026-12
 7. Phase 2 scope (Hatim, 2026-12-07): (A) payment_requests + decide-and-hold moved into Phase 2;
    (B) pending requests hold money; (C) owner endpoints use `ADMIN_API_KEY`; (D) over budget = block.
    Design: DESIGN.md D2.1–D2.12.
+8. Phase 3 (Hatim, 2026-12-07): (A) job queue = the payment_requests table (SKIP LOCKED), not Redis;
+   (B) Razorpay adapter tested against a mocked server only (RazorpayX Payouts); (C) keep state names,
+   add settled/failed. Design: DESIGN.md D3.1–D3.11 (D3.10 revocation at execution, D3.11 code-review fixes).
 
 ## Phase 2 acceptance status (all checked by running)
 - [x] 30+ policy test cases pass: `test_policy_engine.py` has 44 tests (36 table-driven rule cases,
@@ -42,20 +45,46 @@ Phases 0, 1 and 2 are done; CI green for all (Phase 2 confirmed by Hatim 2026-12
 - `app/ratelimit.py`, `app/merchants.py` (demo merchants), `app/seed.py`.
 - Migration `0003_agents_policies_approvals.py`.
 
-## Notes for Phase 3
-- `begin_execution(session, pr_id, now)` is the hand-off point: it marks the request `executing` and
-  the approval `consumed`. Phase 3 calls the rail after it, then `settle` (key `pr:{id}:settle`) or
-  `release` (`pr:{id}:release`, already used by reject/expire), passing `payment_request_id`.
-- Usage counts holds − releases, so settled money keeps counting against the budget (correct). A
-  failed payment must *release*, which gives the budget back.
-- Request states still to add in Phase 3: `succeeded`, `failed` (check constraint in migration 0003
-  must be extended).
-- State changes are returned, not raised (DESIGN D2.9). Keep that pattern for execution outcomes.
+## What Phase 3 added
+- `app/rails/`: `base.py` (Rail interface, statuses, errors), `simulated.py` (SimulatedRail + verifier),
+  `razorpay.py` (RazorpayX Payouts, test keys only), `__init__.py` (build from settings; only the active
+  rail gets a webhook verifier).
+- `app/payments/execution.py` (state machine, `apply_rail_status`, `record_webhook`),
+  `app/payments/executor.py` (worker: claim/execute, reconcile, loop), `app/api/webhook_routes.py`.
+- Migration `0004_execution.py` (payment_attempts, webhook_events, settled/failed states).
+
+## Phase 3 acceptance status (all checked by running)
+- [x] Duplicate webhooks don't double-settle: `test_10_parallel_copies_of_the_same_webhook_settle_once`
+      (1 applied, 9 duplicates, exactly 1 settle entry), `test_same_outcome_under_a_new_event_id_is_no_change`.
+- [x] Out-of-order webhooks don't double-settle: `test_every_delivery_order_ends_settled_once` (all 6 orders)
+      and `test_failed_payment_in_any_order_releases_once`.
+- [x] A failed payment releases its hold: `test_failed_payment_releases_the_hold` (wallet back to ₹1,000,
+      spend ₹0, budget used back to 0).
+- [x] Real dev server with the worker on: ₹120 settled and a declined ₹50.13 failed in ~1.4 s, no manual
+      steps; dev chain verifies.
+- [x] Full suite in the Linux container: **273 passed** (2026-12-10); Phase 3 tests 3 runs in a row green. `make lint` clean.
+
+## How Phase 3 was built (parallel sessions, 2026-12-10)
+Hatim asked for 2–3 sessions at once. Rules used so nothing broke: each session owned different files
+(docs session: DESIGN/INTERVIEW_PREP/README; review session: read-only; main session: code + SPEC/CLAUDE/
+PROGRESS), and only the main session ran tests (the test DB is wiped between tests, so two runs at once
+would corrupt each other). The review found 8 issues, all checked and fixed with tests (DESIGN D3.11).
+
+## Notes for Phase 4
+- The MCP server wraps the agent API (`/v1/payment-requests`, `/v1/payment-requests/{id}`, `/v1/limits`).
+  `list_recent_payments` needs a new `GET /v1/payment-requests?limit=` endpoint.
+- Payments now finish on their own (worker on by default in dev): a request goes authorized → executing →
+  settled/failed within ~1–2 s on the simulated rail. MCP `get_payment_status` can just poll.
+- Amounts ending in `13` paise fail on the simulated rail: handy for demoing a failed payment.
 
 ## Known environment issue (Hatim's laptop)
 Windows Defender and Malwarebytes scan every Python file on import (10–30 s per `uv run`). Fix (Hatim,
 needs admin): exclude `E:\Projects\agentpay-guard\backend\.venv` and `%LOCALAPPDATA%\uv`.
 The Windows console can't print ₹ (cp1252): CLI output uses "Rs".
+After the laptop sleeps, Docker Desktop's IPv6 (`::1`) port forwarding can break: dev URLs now use
+`127.0.0.1` (2026-12-10). If `/health` says db/redis "down" but `docker ps` is healthy, also check for
+**orphaned uvicorn processes** still holding port 8000 (killing only the reloader leaves its child alive):
+`Get-CimInstance Win32_Process -Filter "Name='python.exe'" | ? CommandLine -match 'spawn_main'`.
 
 Fast test loop in Linux (used during development):
 ```
@@ -69,14 +98,15 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
 ## Waiting on Hatim
 - Commit history was rewritten on 2026-12-07 to remove Claude co-author trailers (force-pushed).
   Any other clone must `git fetch && git reset --hard origin/main`.
-- "Start phase 3" when ready.
+- Confirm CI is green for the Phase 3 commit.
+- "Start phase 4" when ready.
 - Optional: antivirus exclusions; `winget install GitHub.cli` + `gh auth login` so Claude can watch CI.
 
 ## How to run
 ```
 make up        # Postgres :5433 + Redis :6379 (Docker Desktop must be running)
 make install   # uv sync
-make migrate   # dev DB → 0003
+make migrate   # dev DB → 0004
 make seed      # demo user + merchants + ₹1,000 (prints user_id and merchant ids)
 make test
 make dev       # http://localhost:8000/docs  (admin key: dev-admin-key-change-me)

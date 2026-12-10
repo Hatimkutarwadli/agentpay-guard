@@ -101,8 +101,8 @@ async def confirm_policy(policy_id: int, request: Request) -> dict:
 
 @router.get("/approvals")
 async def list_approvals(request: Request, status_filter: str = "pending") -> list[dict]:
+    await payments.expire_due(request.app.state.sessionmaker, now(request))
     async with request.app.state.sessionmaker() as session, session.begin():
-        await payments.expire_due(session, now(request))
         rows = (
             await session.execute(
                 select(Approval, PaymentRequest)
@@ -160,6 +160,5 @@ async def reject(approval_id: int, request: Request) -> JSONResponse:
 
 @router.post("/approvals/expire-due")
 async def expire_due(request: Request) -> dict:
-    async with request.app.state.sessionmaker() as session, session.begin():
-        count = await payments.expire_due(session, now(request))
+    count = await payments.expire_due(request.app.state.sessionmaker, now(request))
     return {"expired": count}

@@ -59,7 +59,7 @@ Work spans many sessions, so nothing important may live only in chat.
 
 ## Stack
 - Backend: Python 3.12, FastAPI, SQLAlchemy 2.x (async), Alembic, PostgreSQL 16 + pgvector,
-  Redis (queues and rate limits), pytest + hypothesis.
+  Redis (rate limits; the job queue is a Postgres table, decided 2026-12-07), pytest + hypothesis.
 - MCP server: official `mcp` Python SDK (FastMCP).
 - LLM: Gemini API (free tier). Fast model for parsing, embeddings via `gemini-embedding-001`.
   Keep model names in config, not code.

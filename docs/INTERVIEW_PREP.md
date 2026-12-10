@@ -212,3 +212,79 @@ approval can't be saved up and used later.
 - **Result:** `make seed`, `make verify-chain` and `make bench` all work, and `test_entrypoints.py`
   guards it (214 tests pass). Lesson: shared test setup can hide missing imports, so run the real
   program too, not just the tests.
+
+---
+
+## Phase 3: Payment execution and webhooks
+
+### Q1. "Walk me through what happens after a payment is allowed." (likely question)
+A background worker picks up the allowed payment, marks it `executing` and saves an "attempt" record,
+and **commits that first**. Only then does it call the payment rail (the system that moves the money),
+sending an idempotency key so a retry can't pay twice. The rail answers "processing", and later a
+**webhook** (the rail calling our API) says succeeded or failed. Succeeded moves the held money to
+"spent"; failed releases the hold, so the wallet goes back to exactly where it was.
+
+### Q2. "How do you handle duplicate or out-of-order webhooks?" (likely question)
+Three separate layers. First, every event id is stored once (a UNIQUE constraint), so an exact copy is
+skipped. Second, a state machine: `settled` and `failed` are final, so a repeated outcome is "no change"
+and a late "processing" is ignored. Third, the ledger posts the settle with a fixed key, so the same entry can never be
+posted twice. Only the state machine stops a *contradiction* (settled, then "failed"): that is
+recorded as an anomaly for a human, and no money moves. My tests send 10 copies of a webhook in parallel and try all
+6 delivery orders, and the payment settles exactly once every time.
+
+### Q3. "What if the webhook never arrives, or your call to the provider times out?" (likely question)
+A reconciler checks payments that have been quiet for a minute and **asks the rail** what happened.
+The worst case is a timeout after the rail already made the payment: we must not pay again, and we must
+not give the money back. So we ask using the same idempotency key, and if the rail never got the call,
+we re-send with that same key, which the rail deduplicates. My test simulates exactly that timeout and
+ends with exactly 1 payment at the rail.
+
+### Q4. "How do you know a webhook is really from the provider?" (why)
+The provider signs the exact request body with a shared secret using HMAC-SHA256 (a keyed hash: only
+someone with the secret can make it). I check the signature on the **raw bytes** before parsing, because
+re-encoding JSON can change the bytes. My simulated rail also signs a timestamp, and I reject anything
+older than 5 minutes, so a captured webhook can't be replayed later. A bad signature gets 401 and
+changes nothing.
+
+### Q5. "Why didn't you use Redis or Celery for the job queue?" (why)
+The queue is the payments table itself: "authorized" rows are the jobs. Workers grab one with
+`SELECT … FOR UPDATE SKIP LOCKED`, which means "lock this row, and skip rows someone else has locked",
+so two workers never take the same payment. With a separate Redis queue, the job and the payment could
+get out of sync: a payment saved but its job lost. Here, if the payment is committed, the job exists.
+
+### STAR 1. Proving my three safety layers are really independent (real, Phase 3)
+- **Situation:** all my duplicate and out-of-order webhook tests passed, and I claimed three layers
+  protect against settling twice.
+- **Task:** show the layers really work separately, not just that the tests pass.
+- **Action:** a **mutation test**: I deleted the state-machine guard (the "already settled, do nothing"
+  check) and re-ran the 34 execution tests.
+- **Result:** only **2 failed**: the test where the rail re-sends the same outcome under a *new* event
+  id, and the test where "failed" arrives after "settled". All the duplicate and out-of-order tests
+  still passed, because event-id dedupe caught them (their repeats have the same event id). That's evidence each
+  layer covers a different gap. I restored the guard, and all tests pass.
+
+### STAR 2. Running the real server found a bug my tests missed (real, Phase 3)
+- **Situation:** all Phase 3 tests passed. Then I started the real dev server with the new
+  background worker, on a database that still had data from the Phase 2 demo.
+- **Task:** check that the worker behaves on real, older data, not just on fresh test data.
+- **Action:** I looked at the payments table and saw that a ₹120 payment had been **settled** even
+  though its agent had been **revoked** days earlier. It was authorized before the revoke, and the
+  execution step only checked the approval, not the agent. I added a re-check of the agent right before
+  money leaves: if it's revoked, the payment is rejected and the hold released. I wrote two tests for it.
+- **Result:** `test_revoking_the_agent_stops_payments_not_yet_sent` and the approved-payment version
+  pass. Lesson: revoking must stop *everything not yet sent*, not just new requests, and running the
+  real program on real data finds things a clean test database doesn't.
+
+### STAR 3. An independent code review found a way to spend money twice (real, Phase 3)
+- **Situation:** I had a separate reviewer read the Phase 3 payment code with fresh eyes, only looking
+  for real bugs. It reported 8 findings.
+- **Task:** check each one against the code (not just trust it), then fix the real ones with tests.
+- **Action:** the worst was real. The simulated rail's webhook endpoint was always on and its dev secret
+  is public. With Razorpay active, someone could post a fake "failed" to that endpoint and release the
+  hold of a payout that was really paying out, so the user could spend the same money twice. I now open
+  only the active rail's endpoint, reject events from a rail the payment wasn't sent on, and refuse to
+  start outside dev with the default secrets. Another finding was a lock-order deadlock in the approval
+  sweeper (one transaction holding the ledger lock while taking agent locks); I split it into one
+  transaction per approval.
+- **Result:** 8 findings checked, all fixed, each with a test. Lesson: signatures prove *who* sent a
+  message, but you still have to check it's the *right* sender for *this* payment.

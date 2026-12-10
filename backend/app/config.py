@@ -3,6 +3,7 @@
 Everything that differs between dev, test, CI and production lives here, never hard-coded.
 """
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,8 +14,10 @@ class Settings(BaseSettings):
     )
 
     app_env: str = "dev"
-    database_url: str = "postgresql+asyncpg://agentpay:agentpay@localhost:5433/agentpay"
-    redis_url: str = "redis://localhost:6379/0"
+    # 127.0.0.1, not localhost: on Windows, localhost may resolve to IPv6 (::1), and Docker
+    # Desktop's IPv6 port forwarding can break after the laptop sleeps.
+    database_url: str = "postgresql+asyncpg://agentpay:agentpay@127.0.0.1:5433/agentpay"
+    redis_url: str = "redis://127.0.0.1:6379/0"
 
     # How long /health waits for each dependency before reporting it as down (seconds).
     health_check_timeout_s: float = 2.0
@@ -32,3 +35,33 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 30
     approval_ttl_s: int = 15 * 60  # the user has 15 minutes to approve or reject
     execute_window_s: int = 5 * 60  # an approval must be used within 5 minutes
+
+    # --- Phase 3: execution on a payment rail ---
+    payment_rail: str = "simulated"  # "simulated" or "razorpay" (test mode only)
+    # Background worker inside the API process: executes authorized payments, reconciles
+    # stuck ones, expires stale approvals. Tests turn it off and call the steps directly.
+    worker_enabled: bool = True
+    worker_poll_s: float = 0.5
+    reconcile_after_s: int = 60  # ask the rail about payments executing longer than this
+    webhook_tolerance_s: int = 300  # reject signed webhooks older/newer than this (replays)
+
+    sim_webhook_secret: str = "dev-sim-webhook-secret-change-me"
+    sim_webhook_delay_s: float = 1.0  # the simulated rail "takes" this long to answer
+
+    # Razorpay (RazorpayX Payouts, TEST MODE ONLY: live keys are refused in code).
+    razorpay_base_url: str = "https://api.razorpay.com"
+    razorpay_key_id: str | None = None  # must start with rzp_test_
+    razorpay_key_secret: str | None = None
+    razorpay_webhook_secret: str | None = None
+    razorpay_account_number: str | None = None  # the RazorpayX account money is paid from
+    razorpay_fund_account_id: str | None = None  # demo: every merchant is paid to this one
+
+    @model_validator(mode="after")
+    def _no_default_secrets_outside_dev(self) -> "Settings":
+        # The defaults are public (they're in this file). Outside dev/test, starting with one
+        # would let anyone approve payments or forge webhooks, so refuse to start at all.
+        if self.app_env not in ("dev", "test"):
+            for name in ("admin_api_key", "sim_webhook_secret"):
+                if getattr(self, name) == type(self).model_fields[name].default:
+                    raise ValueError(f"{name.upper()} must be set when APP_ENV={self.app_env}")
+        return self

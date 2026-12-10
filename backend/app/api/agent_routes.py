@@ -12,7 +12,7 @@ from app.agents.service import AuthenticatedAgent
 from app.agents.tokens import Scope
 from app.api.deps import now, require_agent
 from app.payments import service as payments
-from app.payments.models import Approval, PaymentRequest
+from app.payments.models import Approval, PaymentAttempt, PaymentRequest
 from app.ratelimit import RateLimiterUnavailable
 
 router = APIRouter(prefix="/v1", tags=["agent"])
@@ -33,7 +33,12 @@ class PaymentRequestBody(BaseModel):
     idempotency_key: str = Field(min_length=1, max_length=200)
 
 
-def serialize(pr: PaymentRequest, approval: Approval | None, replayed: bool = False) -> dict:
+def serialize(
+    pr: PaymentRequest,
+    approval: Approval | None,
+    replayed: bool = False,
+    attempt: PaymentAttempt | None = None,
+) -> dict:
     return {
         "payment_request_id": pr.id,
         "merchant_id": pr.merchant_id,
@@ -51,8 +56,17 @@ def serialize(pr: PaymentRequest, approval: Approval | None, replayed: bool = Fa
             if approval.execute_before
             else None,
         },
+        "execution": None
+        if attempt is None
+        else {
+            "rail": attempt.rail,
+            "status": attempt.status,
+            "provider_ref": attempt.provider_ref,
+            "failure_reason": attempt.last_error if attempt.status == "failed" else None,
+        },
         "replayed": replayed,
         "created_at": pr.created_at.isoformat(),
+        "updated_at": pr.updated_at.isoformat(),
     }
 
 
@@ -113,7 +127,10 @@ async def get_payment_request(
         approval = await session.scalar(
             select(Approval).where(Approval.payment_request_id == pr.id)
         )
-        return serialize(pr, approval)
+        attempt = await session.scalar(
+            select(PaymentAttempt).where(PaymentAttempt.payment_request_id == pr.id)
+        )
+        return serialize(pr, approval, attempt=attempt)
 
 
 @router.get("/limits")

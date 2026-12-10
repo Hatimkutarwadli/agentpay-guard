@@ -6,7 +6,7 @@ Alembic and foreign-key resolution need to see every table, whichever module is 
 from app.agents.models import Agent
 from app.ledger.models import Account, DailyAnchor, JournalEntry, Posting, User
 from app.merchants import Merchant
-from app.payments.models import Approval, PaymentRequest
+from app.payments.models import Approval, PaymentAttempt, PaymentRequest, WebhookEvent
 from app.policy.models import PolicyRecord
 
 __all__ = [
@@ -16,8 +16,10 @@ __all__ = [
     "DailyAnchor",
     "JournalEntry",
     "Merchant",
+    "PaymentAttempt",
     "PaymentRequest",
     "PolicyRecord",
     "Posting",
     "User",
+    "WebhookEvent",
 ]

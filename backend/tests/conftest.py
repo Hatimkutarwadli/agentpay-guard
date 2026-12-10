@@ -28,9 +28,10 @@ from app.ledger.models import User
 from app.main import create_app
 
 TEST_DATABASE_URL = os.environ.get(
-    "TEST_DATABASE_URL", "postgresql+asyncpg://agentpay:agentpay@localhost:5433/agentpay_test"
+    "TEST_DATABASE_URL", "postgresql+asyncpg://agentpay:agentpay@127.0.0.1:5433/agentpay_test"
 )
-TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/1")
+TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:6379/1")
+SIM_SECRET = "test-sim-webhook-secret"
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -41,7 +42,7 @@ hypothesis_settings.register_profile("agentpay", deadline=None)
 hypothesis_settings.load_profile("agentpay")
 LEDGER_TABLES = (
     "users, accounts, journal_entries, postings, daily_anchors, "
-    "merchants, agents, policies, payment_requests, approvals"
+    "merchants, agents, policies, payment_requests, approvals, payment_attempts, webhook_events"
 )
 
 
@@ -58,7 +59,16 @@ def alembic_config() -> Config:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(app_env="test", database_url=TEST_DATABASE_URL, redis_url=TEST_REDIS_URL)
+    # No background worker in tests: they run each step (execute, deliver webhook, reconcile)
+    # explicitly, so every ordering and failure can be produced on purpose.
+    return Settings(
+        app_env="test",
+        database_url=TEST_DATABASE_URL,
+        redis_url=TEST_REDIS_URL,
+        worker_enabled=False,
+        payment_rail="simulated",
+        sim_webhook_secret=SIM_SECRET,
+    )
 
 
 @pytest.fixture
@@ -181,6 +191,36 @@ class World:
     token: str
     policy_id: int
     merchants: dict[str, int]
+    app: FastAPI | None = None
+
+    @property
+    def rail(self):
+        return self.app.state.rail
+
+    async def execute(self) -> int:
+        """One worker tick: send every authorized payment to the rail."""
+        from app.payments.executor import execute_authorized
+
+        return await execute_authorized(self.sessionmaker, self.rail, self.clock)
+
+    async def reconcile(self, quiet_for_s: int = 0) -> int:
+        from app.payments.executor import reconcile
+
+        return await reconcile(
+            self.sessionmaker, self.rail, self.clock, timedelta(seconds=quiet_for_s)
+        )
+
+    async def deliver(self, event, body: bytes | None = None, headers: dict | None = None):
+        """POST a simulated-rail webhook (optionally with a tampered body or headers)."""
+        return await self.http.post(
+            "/webhooks/simulated",
+            content=event.body if body is None else body,
+            headers=event.headers if headers is None else headers,
+        )
+
+    async def get(self, pr_id: int) -> dict:
+        r = await self.http.get(f"/v1/payment-requests/{pr_id}", headers=self.agent_headers)
+        return r.json()
 
     @property
     def agent_headers(self) -> dict[str, str]:
@@ -222,6 +262,18 @@ class World:
             ):
                 acc = await ledger.get_or_create_account(s, self.user_id, code, kind)
                 out[code] = await ledger.account_balance(s, acc)
+            await s.rollback()
+            return out
+
+    async def spent(self) -> int:
+        """Money that actually left: the agent's spend (expense) account."""
+        from app.ledger import service as ledger
+
+        async with self.sessionmaker() as s:
+            acc = await ledger.get_or_create_account(
+                s, self.user_id, f"agent_spend:{self.agent_id}", ledger.AccountType.EXPENSE
+            )
+            out = await ledger.account_balance(s, acc)
             await s.rollback()
             return out
 
@@ -281,4 +333,6 @@ async def world(db_engine, sessionmaker, api_settings, clock) -> AsyncIterator[W
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as http,
     ):
-        yield await build_world(sessionmaker, api_settings, clock, http)
+        world = await build_world(sessionmaker, api_settings, clock, http)
+        world.app = app
+        yield world

@@ -378,3 +378,189 @@ Hatim's four scope decisions (2026-12-07, also folded into SPEC.md):
 - **Proof:** `tests/test_entrypoints.py` runs a fresh Python process that imports only the ledger and
   checks the foreign key resolves to `payment_requests.id`.
 - **Interview Q:** "Have you had a bug your tests didn't catch?"
+
+---
+
+## Phase 3 — Payment orchestration + rails
+
+Hatim's decisions (2026-12-07, also in SPEC.md):
+- **(A)** The job queue is the `payment_requests` table itself (`state = 'authorized'`), claimed with
+  `FOR UPDATE SKIP LOCKED`, not a Redis queue. Redis stays for rate limits.
+- **(B)** The Razorpay adapter is tested against a mocked server only for now. A live test-mode run
+  (test keys + ngrok) is optional and later.
+- **(C)** Keep the existing state names: `authorized` plays the spec's "decided"; add `settled` and
+  `failed` (both final).
+
+### D3.1 One rail interface, with an idempotency contract and our own reference
+- **Decision:** every rail implements `create_payment(reference, amount_paise, merchant_id,
+  idempotency_key)` and `get_payment(reference, idempotency_key)`, plus a webhook verifier.
+  `create_payment` must be idempotent on the key (`pr:{id}:attempt`: one attempt per request, so one
+  key). `reference` is *our* id, `pr_<id>`, and the rail echoes it in webhooks.
+- **Alternatives:** call each provider's SDK directly from the payment code; match webhooks by the
+  rail's own payment id.
+- **Why:** the simulated rail and Razorpay are interchangeable, and the tests run against the same
+  interface. Matching by our reference means a webhook that arrives *before* we saved the rail's id
+  (fast webhook, or our call timed out) still finds its payment.
+- **Proof:** `test_webhook_arriving_before_we_saved_the_rail_reference_still_matches`,
+  `test_create_payout_is_idempotent_and_sends_our_reference`.
+- **Interview Q:** "How do you support more than one payment provider?"
+
+### D3.2 Never call the rail inside a database transaction; commit the attempt first
+- **Decision:** three steps. tx1: claim the request, `authorized → executing`, insert a
+  `payment_attempts` row, COMMIT. Then call the rail. tx2: save the rail's reference (or the error).
+- **Alternatives:** one transaction around the whole thing; call the rail first, then write to the DB.
+- **Why:** a rail call can take seconds or hang. Inside a transaction, it would hold the agent lock and
+  row locks the whole time. Calling first and writing after is worse: a crash in between means money
+  moved and we have no record. With the attempt committed first, a crash leaves a trace that says
+  "a call may have happened", and the reconciler (D3.7) checks with the rail instead of guessing.
+- **Interview Q:** "What happens if your server crashes in the middle of a payment?"
+
+### D3.3 Claim with `FOR UPDATE SKIP LOCKED`, and only *try* the agent lock
+- **Decision:** the worker selects the next authorized row with `FOR UPDATE SKIP LOCKED`, then takes the
+  agent lock with `pg_try_advisory_xact_lock`. If that's busy, it backs off until the next tick.
+- **Alternatives:** a Redis queue (decision A); a blocking `pg_advisory_xact_lock` after the row lock;
+  no row lock (rely only on the state check).
+- **Why:** SKIP LOCKED means two workers never pick the same payment, and they don't wait on each
+  other. But the rest of the code always takes the agent lock *before* row locks (D2.7). The worker only
+  learns the agent after locking the row, so a blocking agent lock would reverse the order and could
+  deadlock with, say, an approval. A try-lock never waits, so a deadlock is impossible. The risk was
+  found by reasoning about lock order while designing the claim, before any code was written.
+- **Proof:** `test_parallel_workers_never_send_a_payment_twice` (4 workers, 10 payments → 10 rail calls).
+- **Interview Q:** "How do multiple workers share a queue without double-processing?"
+
+### D3.4 Webhook signatures are checked on the raw body, with a time window
+- **Decision:** the simulated rail signs Stripe-style: header `t=<unix time>,v1=<hex HMAC-SHA256 of
+  "t." + body>`. We reject a timestamp more than 5 minutes from our clock, and compare with
+  `hmac.compare_digest`. Razorpay signs only the body (`X-Razorpay-Signature`), with no timestamp.
+- **Alternatives:** an IP allow-list; a shared token in the URL; parsing the JSON first and signing it again.
+- **Why:** HMAC proves the sender knows the secret. Verifying the *raw bytes* matters, because parsing
+  and re-serialising JSON can change the bytes and break a valid signature. The timestamp sits inside
+  the signed message, so an old captured webhook can't be replayed days later. Razorpay has no
+  timestamp, so there replays are made harmless by event-id dedupe and the state machine (D3.5).
+- **Proof:** `test_tampered_body_is_rejected`, `test_bad_signatures_are_rejected`,
+  `test_signed_with_the_wrong_secret_is_rejected`, `test_old_captured_webhook_cannot_be_replayed_later`,
+  `test_webhook_signature_verification`.
+- **Interview Q:** "How do you know a webhook really came from the payment provider?"
+
+### D3.5 Three independent layers against double-settling
+- **Decision:**
+  1. **Event dedupe:** `webhook_events` has UNIQUE(rail, event_id). The insert uses `ON CONFLICT DO
+     NOTHING`, so a second copy is skipped (if two arrive at once, Postgres makes one wait, then skips it).
+  2. **State machine:** `settled` and `failed` are final. The same outcome again is "no change".
+     A late "processing" is ignored.
+  3. **Ledger keys:** settle and release use fixed idempotency keys (`pr:{id}:settle`,
+     `pr:{id}:release`), so the ledger itself can't post the *same* one twice. Note the limit (pointed
+     out by the code review): they are two *different* keys, so the ledger alone would not stop one
+     payment being both settled and released. Only layer 2, done under the row lock, stops that.
+- **Alternatives:** dedupe only on event id; only on the state machine.
+- **Why:** each layer covers a gap in another. Event ids don't help when a rail re-sends the same outcome
+  under a *new* id. The state machine catches that, and it is the only layer that stops a contradiction
+(settle vs release). The ledger key is a backstop against posting the same entry twice.
+- **Proof (mutation test):** with the state-machine guard removed, only 2 of 34 execution tests failed:
+  `test_same_outcome_under_a_new_event_id_is_no_change` and
+  `test_contradicting_outcome_is_an_anomaly_and_moves_no_money`. The duplicate and out-of-order tests
+  (`test_10_parallel_copies_of_the_same_webhook_settle_once`,
+  `test_every_delivery_order_ends_settled_once` ×6) still passed, because event-id dedupe caught them
+  (their repeats carry the same event id). That's evidence the layers really are independent.
+- **Interview Q:** "How do you handle duplicate webhooks?"
+
+### D3.6 Contradictions are recorded, never applied; valid webhooks always get 200
+- **Decision:** an outcome that contradicts what we know is an **anomaly**: "failed" after "settled",
+  an amount different from what we sent, a different rail reference, or an outcome for a payment we
+  never executed, an event from a different rail than the payment was sent on, or a final outcome with
+  no amount. It's stored on the `webhook_events` row with a note, and no money moves. Every
+  correctly signed webhook gets HTTP 200, even duplicates and anomalies. 401 = bad signature,
+  400 = signed but unreadable, 404 = unknown rail.
+- **Alternatives:** apply the latest event; return an error for anomalies.
+- **Why:** money must never move on information we can't trust. Rails retry anything that isn't 2xx,
+  so an error code for an anomaly would just bring the same event back forever. We've recorded it,
+  and a human resolves it (proper refund/reversal handling is out of scope).
+- **Proof:** `test_contradicting_outcome_is_an_anomaly_and_moves_no_money`, `test_wrong_amount_is_an_anomaly`,
+  `test_outcome_for_a_payment_we_never_executed_is_an_anomaly`,
+  `test_event_for_an_unknown_payment_is_recorded_not_applied`.
+- **Interview Q:** "What do you do if the provider says a settled payment failed?"
+
+### D3.7 A reconciler for payments that went quiet
+- **Decision:** payments executing with no news for `reconcile_after_s` (60 s) get checked: the worker
+  asks the rail with `get_payment`. If the rail has the final answer, apply it (same function as
+  webhooks). If it's still processing, wait. If the rail has never seen the payment, re-send it with the
+  **same** idempotency key.
+- **Why:** webhooks get lost, and calls time out. The worst case is "the rail made the payment but our
+  call timed out": we must not pay again, and we must not release the hold. Asking with the same key
+  answers "did it go through?" safely: a re-send can't create a second payment.
+- **Proof:** `test_rail_timeout_after_creating_the_payment_settles_once_via_reconciler` (exactly 1 rail
+  payment), `test_rail_never_got_the_call_reconciler_resends_with_same_key`,
+  `test_webhook_and_reconciler_racing_settle_once`.
+- **Interview Q:** "What if the webhook never arrives?"
+
+### D3.8 Razorpay: Payouts, not Orders, and live keys are refused
+- **Decision:** the adapter uses RazorpayX **Payouts** (`POST /v1/payouts` with the
+  `X-Payout-Idempotency` header, look-up by `reference_id`). The constructor refuses any key that doesn't
+  start with `rzp_test_`. Tests use a fake Razorpay server (`httpx.MockTransport`).
+- **Alternatives:** Orders/Payments API; only the simulated rail.
+- **Why:** Orders are for a business *collecting* money. We *send* money to a merchant, which is a
+  payout, and Payouts has the idempotency guarantee our interface needs. The key check turns CLAUDE.md
+  rule 6 (no real money) into code instead of a promise. Field names follow Razorpay's public docs;
+  check them before a live test-mode run.
+- **Proof:** `test_live_keys_are_refused`, `test_end_to_end_through_the_app_with_razorpay`.
+- **Interview Q:** "How did you integrate a real payment provider without risking real money?"
+
+### D3.9 Worker in-process; the simulated rail calls our webhook through the real route
+- **Decision:** the worker is an asyncio background task started in the app's lifespan (off in tests,
+  which run each step explicitly). The simulated rail delivers its webhooks to the same app through
+  `httpx.ASGITransport`, so they pass the real signature check. No `make worker` process. `httpx` moved
+  from dev to runtime dependencies (the Razorpay adapter and the in-process sender use it).
+- **Alternatives:** a separate worker process; calling the webhook handler function directly.
+- **Why:** one process is enough for the demo and has one fewer thing to start. Going through the real
+  route means the demo exercises exactly the code a real rail would hit. A separate worker would only
+  need the same functions in a different entry point (the rail state is in-memory, so it would live in
+  that process).
+- **Proof:** `test_whole_flow_with_the_real_background_worker` (allowed → settled, ₹x.13 → failed, no
+  manual steps).
+- **Interview Q:** "How is the background work run?"
+
+### D3.10 Revoking an agent also stops its payments that haven't left yet
+- **Decision:** `begin_execution` re-checks that the agent is still active. If it was revoked (or its
+  token expired) after the request was authorized, the request becomes `rejected` (reason
+  `agent.inactive`), any approval is rejected by "system", and the hold is released.
+- **Alternatives:** only block *new* requests after revocation (the Phase 2 behaviour).
+- **Why:** found by running the real dev server, not by a test. A ₹120 request from the Phase 2 demo
+  was still `authorized` when its agent had been revoked, and the new worker executed and settled it.
+  A user who revokes an agent expects its money to stop moving. Normally the gap is under a second, but
+  after any worker outage it could be hours.
+- **Proof:** `test_revoking_the_agent_stops_payments_not_yet_sent`,
+  `test_revoking_the_agent_stops_an_approved_payment_too`.
+- **Interview Q:** "What exactly happens to in-flight payments when you revoke an agent?"
+
+### D3.11 Fixes from an independent code review of Phase 3
+A separate, read-only reviewer went through the money paths. Every finding was checked against the
+code before fixing, and each fix has a test.
+- **Wrong-rail webhooks (high).** The simulated rail's endpoint was always registered, its dev secret
+  is public, and the state machine didn't check *which* rail an event came from. So with Razorpay
+  active, a forged "failed" on `/webhooks/simulated` could release the hold of a payout that was really
+  paying out: the user could spend the same money twice. Fixes: only the active rail gets an endpoint;
+  `apply_rail_status` returns an anomaly if the event's rail isn't the attempt's rail; a final outcome
+  without an amount is an anomaly; outside dev/test the app refuses to start with the default admin key
+  or webhook secret. Tests: `test_outcome_from_a_different_rail_is_an_anomaly`,
+  `test_final_outcome_without_an_amount_is_an_anomaly`, the 404 check in
+  `test_end_to_end_through_the_app_with_razorpay`, `test_default_secrets_are_refused_outside_dev`.
+- **Lock order in the approval sweeper (medium).** `expire_due` expired every due approval in one
+  transaction. After the first release it still held the ledger lock (held until COMMIT), then took the
+  next agent's lock: the reverse of the lock order, so it could deadlock with a request for that agent.
+  Fix: one transaction per approval, in id order. Test: `test_two_sweeps_at_once_expire_each_approval_once`.
+- **One bad payment could stop the worker (medium).** Only `RailError` was caught. Fix: each payment
+  has its own try/except, a busy agent's payment is skipped (not the whole batch), each job in the loop
+  has its own try, and an unreadable Razorpay response becomes a `RailError`. Tests:
+  `test_one_poison_payment_does_not_stop_the_others`,
+  `test_garbled_razorpay_response_is_a_rail_error_not_a_crash`.
+- **Stale clock in a batch (low-medium).** `now` was read once per tick, so a slow rail could let an
+  approval execute after its 5-minute window. Fix: the worker takes the clock and reads it per payment.
+  Test: `test_clock_is_read_per_payment_so_a_slow_rail_cannot_stretch_an_approval`.
+- **Event ids restarted after a restart (low-medium).** The simulated rail counted ids from 1, so after
+  a restart new events collided with stored ones and were dropped as duplicates. Fix: random (uuid)
+  ids. Test: `test_event_ids_stay_unique_across_a_rail_restart`.
+- **Smaller:** anomalies found by the reconciler are written to the attempt (and reset its timer)
+  instead of being re-asked every pass; shutdown now waits for cancelled webhook deliveries before
+  closing the DB pool; a comment that overclaimed the ledger keys was corrected (see D3.5).
+- **Interview Q:** "Has anyone reviewed your code? What did they find?"
+
