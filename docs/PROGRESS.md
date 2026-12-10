@@ -4,7 +4,7 @@ _Last updated: 2026-12-10_
 
 ## Current phase
 **Phase 6 (Dashboard): DONE** (2026-12-10; committed and pushed). The SPEC §3 demo runs through the UI
-(Playwright, `make ui-demo`). CI result to be confirmed by Hatim (CI now has a frontend job).
+(Playwright, `make ui-demo`). CI green incl. the new frontend job (confirmed by Hatim 2026-12-10).
 **Phase 4 (MCP server + demo store): DONE in code**, CI green (confirmed 2026-12-10). One item needs
 Hatim: run the 3 demo scenarios from **Claude Desktop** using `docs/CLAUDE_DESKTOP.md`.
 **Phase 5 (Policy Compiler): code DONE, one item open:** the live eval needs `GEMINI_API_KEY` in `.env`,
@@ -214,7 +214,6 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
 - Commit history was rewritten on 2026-12-07 to remove Claude co-author trailers (force-pushed).
   Any other clone must `git fetch && git reset --hard origin/main`.
 - Run the Claude Desktop demo (`docs/CLAUDE_DESKTOP.md`) and answer the demo-numbers question above.
-- Confirm CI is green for the Phase 6 commit (it adds a frontend job).
 - Phase 5: add `GEMINI_API_KEY=...` to `.env` (repo root; never paste it in chat), then tell Claude.
 - Phase 5: spot-check the 10 eval answers listed above (`backend/evals/mandates.jsonl`).
 - Optional: antivirus exclusions; `winget install GitHub.cli` + `gh auth login` so Claude can watch CI.
