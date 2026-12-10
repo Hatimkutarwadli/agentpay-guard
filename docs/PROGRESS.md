@@ -3,7 +3,8 @@
 _Last updated: 2026-12-10_
 
 ## Current phase
-**Phase 4: MCP server + demo store. DONE in code** (2026-12-10; committed and pushed on `main`).
+**Phase 4: MCP server + demo store. DONE in code** (2026-12-10; committed and pushed on `main`;
+CI green for Phases 3 and 4, confirmed by Hatim 2026-12-10).
 One acceptance item needs Hatim: run the 3 demo scenarios from **Claude Desktop** using
 `docs/CLAUDE_DESKTOP.md` (everything up to that is verified, including the real server over stdio).
 **Next: Phase 5 (Policy Compiler)**: propose a plan, wait for "go".
@@ -139,7 +140,6 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
 ## Waiting on Hatim
 - Commit history was rewritten on 2026-12-07 to remove Claude co-author trailers (force-pushed).
   Any other clone must `git fetch && git reset --hard origin/main`.
-- Confirm CI is green for the Phase 3 and Phase 4 commits.
 - Run the Claude Desktop demo (`docs/CLAUDE_DESKTOP.md`) and answer the demo-numbers question above.
 - "Start phase 5" when ready.
 - Optional: antivirus exclusions; `winget install GitHub.cli` + `gh auth login` so Claude can watch CI.
