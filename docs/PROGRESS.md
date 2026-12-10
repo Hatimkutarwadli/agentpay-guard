@@ -145,6 +145,22 @@ Needs: `GEMINI_API_KEY` in `.env` (AI Studio, free tier). Model name in config, 
       Before the eval, make ONE live call to check the model name and that Gemini accepts
       OUTPUT_SCHEMA (additionalProperties/pattern/minimum); if it returns 400, simplify the schema.
 
+## Phase 6 plan (proposed 2026-12-10, while the Phase 5 eval waits for the key; waiting for "go")
+Open decisions for Hatim:
+- (A) Auth: the owner types the admin key into the dashboard; kept in sessionStorage (gone when the
+  tab closes). Real owner login is out of scope (written down as a known limit).
+- (B) Vite dev server proxies /admin, /v1, /public to :8000: same origin, so no CORS setup.
+- (C) React + TypeScript + Vite + Tailwind; plain fetch + a small polling hook; no state library, no UI kit.
+- (D) New backend read endpoints: GET /admin/agents, /admin/agents/{id}/limits, /admin/policies?agent_id=
+  (active + drafts, summary built by the Phase 5 code), /admin/payment-requests, /admin/ledger
+  (paged entries + postings), /admin/ledger/verify (chain status + time taken); public GET /public/anchors.
+- (E) Pages: Approvals (polls every 3 s), Agents (create → token shown once, revoke, remaining budget),
+  Policy (type mandate → compile → summary/assumed/warnings → confirm), Activity + Ledger (chain badge),
+  public Anchors page (no key).
+- (F) Tests: pytest for new endpoints; Vitest + Testing Library for components (untrusted text shown as
+  text, never as HTML); a Playwright script that runs the SPEC §3 demo through the UI (local only, not CI);
+  CI gets a frontend job (typecheck, tests, build).
+
 ## Notes for Phase 5 (Policy Compiler)
 - The compiler must produce the same `Policy` model the engine already uses (`app/policy/model.py`), as a
   DRAFT that the owner confirms (`/admin/policies` → `/confirm`). The LLM never activates a policy.

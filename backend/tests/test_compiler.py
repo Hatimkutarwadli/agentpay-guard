@@ -441,3 +441,22 @@ def test_scorer():
 def test_nothing_to_measure_is_reported_as_n_a_not_100_percent():
     r = score([ItemResult("ok", DEMO_POLICY, DEMO_POLICY, first_try_valid=True)])
     assert r.correct_reject is None and r.assumed_recall is None and r.exact == 1.0
+
+
+async def test_eval_runner_end_to_end_with_a_perfect_fake_llm():
+    """The real runner and scorer on all 50 mandates, with a fake LLM that answers exactly
+    what the eval expects (and nothing, i.e. no cap, for must-reject ones). Proves the
+    pipeline works before spending free-tier quota on the real run."""
+    from app.compiler.eval_run import load, run_one, table
+
+    mandates, merchants = load()
+    items = []
+    for case in mandates:
+        expected = case["expected"]
+        reply = answer(expected if expected is not None else {}, assumed=case["assumed"])
+        items.append(await run_one(FakeLLM(reply, reply), case, merchants))
+    report = score(items)
+    assert report.exact == 1.0 and report.f1 == 1.0 and report.correct_reject == 1.0
+    assert report.false_reject == 0 and report.llm_errors == 0
+    assert report.first_try_valid == 1.0 and report.assumed_recall == 1.0
+    assert "| Exact match (whole policy, or correctly rejected) | 100% |" in table(report, "fake")
