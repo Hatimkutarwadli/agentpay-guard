@@ -19,6 +19,7 @@ from app.compiler.service import (
     MAX_MANDATE_CHARS,
     CompileRejected,
     InvalidMandate,
+    _has_stated_cap,
     check_answer,
     compile_mandate,
 )
@@ -294,6 +295,47 @@ async def test_two_bad_answers_are_rejected_and_nothing_is_returned():
     assert exc.value.attempts == 2 and llm.answers == []
     assert exc.value.not_enforced == ["no alcohol"]
     assert any("below per_txn_max" in p for p in exc.value.problems)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["hello", "Spend whatever you need.", "Only verified merchants.", "Keep it cheap."],
+)
+async def test_invented_cap_is_rejected(text):
+    # Live eval (gemini-3.5-flash-lite) turned "hello" into ₹1,000/month and "spend whatever
+    # you need" into ₹10,00,000/month. Rule 4 now needs a cap the owner actually wrote.
+    invented = {"budget": {"amount_paise": 200_000, "period": "month"}}
+    llm = FakeLLM(answer(invented), answer(invented))
+    with pytest.raises(CompileRejected) as exc:
+        await compile_mandate(llm, text, MERCHANTS)
+    assert exc.value.attempts == 2
+    assert any("no spending cap is stated" in p for p in exc.value.problems)
+    assert "never invent one" in llm.prompts[1][1]
+
+
+async def test_misread_cap_gets_one_retry_to_fix_it():
+    slip = {**DEMO_POLICY, "budget": {**DEMO_POLICY["budget"], "amount_paise": 300_000}}  # ×10
+    llm = FakeLLM(answer(slip), answer(DEMO_POLICY))
+    result = await compile_mandate(llm, DEMO_TEXT, MERCHANTS)
+    assert result.attempts == 2 and result.policy == Policy.parse(DEMO_POLICY)
+
+
+async def test_stated_per_payment_max_alone_is_a_cap():
+    llm = FakeLLM(answer({"per_txn_max_paise": 50_000}))
+    result = await compile_mandate(llm, "No single payment above ₹500.", MERCHANTS)
+    assert result.policy.budget is None and result.attempts == 1
+
+
+def test_every_correct_eval_answer_has_a_stated_cap():
+    # Guards against false rejections: the rule must accept all 44 expected policies.
+    missing = []
+    for line in (EVALS / "mandates.jsonl").read_text(encoding="utf-8").splitlines():
+        case = json.loads(line)
+        if case["expected"] is not None:
+            policy = Policy.parse(case["expected"])
+            if not _has_stated_cap(policy, ungrounded_paths(policy, case["text"], NAMES)):
+                missing.append(case["id"])
+    assert missing == []
 
 
 async def test_llm_outage_is_not_a_rejection():

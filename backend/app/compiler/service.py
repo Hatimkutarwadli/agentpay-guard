@@ -11,7 +11,8 @@ The LLM never decides anything (CLAUDE.md rule 1). Its answer passes these check
   3. every merchant id exists;
   4. there is a spending cap (a budget or a per-payment max): a mandate that sets no cap
      ("spend whatever you need") is refused, so an over-broad policy can't come out of a
-     vague sentence or a model mistake.
+     vague sentence or a model mistake. The cap must also be STATED in the mandate (code checks
+     the amount against the text), because the model will otherwise make one up.
 Then code (not the LLM) works out what is assumed and writes the summary.
 """
 
@@ -154,6 +155,13 @@ async def compile_mandate(
         allowed = _paths_in(policy)
         llm_assumed = set(answer.assumed) & allowed
         code_assumed = ungrounded_paths(policy, mandate, names) & allowed
+        if not _has_stated_cap(policy, code_assumed):
+            problems = [_NO_STATED_CAP]
+            not_enforced = answer.not_enforced
+            user = (
+                build_user_message(mandate, merchants) + "\n\n" + build_retry_message(raw, problems)
+            )
+            continue
         assumed = llm_assumed | code_assumed
         return CompileResult(
             policy=policy,
@@ -167,6 +175,23 @@ async def compile_mandate(
             code_assumed=code_assumed,
         )
     raise CompileRejected(problems, MAX_ATTEMPTS, not_enforced)
+
+
+_NO_STATED_CAP = (
+    "no spending cap is stated in the mandate: the budget or per-payment maximum must use an "
+    "amount the owner actually wrote; never invent one"
+)
+
+
+def _has_stated_cap(policy: Policy, code_assumed: set[str]) -> bool:
+    """Rule 4, checked against the owner's words (DESIGN D5.10). check_answer() only sees that
+    SOME cap exists; the live eval showed the LLM invents one ("hello" → ₹1,000 a month). A cap
+    counts only if code finds its AMOUNT in the text (budget or per-payment maximum). The period
+    isn't required: "₹400 a weak" (typo) is a real cap; a guessed period is still shown to the
+    owner as assumed."""
+    budget_stated = policy.budget is not None and "budget.amount_paise" not in code_assumed
+    max_stated = policy.per_txn_max_paise is not None and "per_txn_max_paise" not in code_assumed
+    return budget_stated or max_stated
 
 
 def _not_enforced_from(raw: str) -> list[str]:

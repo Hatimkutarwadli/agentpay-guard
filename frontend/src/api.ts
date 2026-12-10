@@ -223,6 +223,25 @@ export interface AppClock {
   offset_minutes: number | null;
 }
 
+export interface Citation {
+  id: string;
+  title: string;
+  issuer: string;
+  section: string;
+  source_type: "regulation" | "merchant_policy" | "product" | "decision_record";
+  url: string | null;
+  date: string | null;
+  quote: string;
+}
+
+export interface Explanation {
+  answered: boolean;
+  answer: string | null;
+  citations: Citation[];
+  refusal: string | null;
+  gate: string | null;
+}
+
 export interface Items<T> {
   items: T[];
 }

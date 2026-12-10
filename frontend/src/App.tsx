@@ -5,6 +5,7 @@ import { Activity } from "./pages/Activity";
 import { Agents } from "./pages/Agents";
 import { Anchors } from "./pages/Anchors";
 import { Approvals } from "./pages/Approvals";
+import { Ask } from "./pages/Ask";
 import { Ledger } from "./pages/Ledger";
 import { Login } from "./pages/Login";
 import { Policy } from "./pages/Policy";
@@ -15,6 +16,7 @@ const TABS = {
   policy: { label: "Policy", page: Policy },
   activity: { label: "Activity", page: Activity },
   ledger: { label: "Ledger", page: Ledger },
+  ask: { label: "Ask", page: Ask },
 } as const;
 type Tab = keyof typeof TABS;
 

@@ -235,6 +235,20 @@ Ingest NPCI/RBI public documents and merchant refund policies, chunked with meta
 hybrid search (keyword + pgvector) and reranking. Answers must cite sources.
 **Done when:** a 30-question eval reports retrieval hit rate and answer faithfulness, and
 the explainer refuses when no source supports an answer.
+Decided 2026-12-10 (details in DESIGN.md D7.x):
+- **(A)** Corpus: verbatim RBI circulars fetched from rbi.org.in, with URL, reference and date (NPCI's
+  pages render with JavaScript and couldn't be fetched, so NPCI documents are not included); refund
+  policies for the four demo merchants (fictional, labelled so; one contains a prompt injection on
+  purpose); a page on AgentPay Guard's own rules, written from the engine code.
+- **(B)** Chunks follow the document's structure (headings, numbered paragraphs, annex table rows),
+  ~300 tokens, with metadata.
+- **(C)** `doc_chunks` table: Postgres full-text search + pgvector (768-dim `gemini-embedding-001`,
+  HNSW), fused with Reciprocal Rank Fusion. `make ingest` re-embeds only changed chunks.
+- **(D)** Rerank with Gemini (scores 0-3); no local reranker model.
+- **(E)** Three refusal gates: low similarity (no LLM call), no passage scored ≥ 2, no valid citation.
+  "Why was this blocked?" uses the payment's decision record; the agent's purpose text is never used.
+- **(F)** `POST /admin/explain`, an Ask page and a "Why?" button in the dashboard; a 30-question eval
+  (`make eval-explainer`) with 6 questions that must be refused.
 
 ### Phase 8 — Approval Predictor (1 day)
 Features: amount, category, hour, merchant, agent, distance from limits, past decisions.

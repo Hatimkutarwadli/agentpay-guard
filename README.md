@@ -4,11 +4,12 @@ A guardrail and payment layer for AI agents. Agents can pay on your behalf throu
 but only inside plain-English spending mandates you set. Every payment is recorded in a
 tamper-evident double-entry ledger, and you can revoke an agent's access at any time.
 
-> **Status:** Phase 6 (owner dashboard) built: approvals, agents, policies, activity and a verifiable
-> ledger in the browser; the whole demo runs through it. Phase 5 (Policy Compiler) built: English
-> mandates become a policy *draft* you confirm (live accuracy run pending an API key). Phase 4 (MCP server + demo store): connect Claude Desktop with
-> [`docs/CLAUDE_DESKTOP.md`](docs/CLAUDE_DESKTOP.md). See [`docs/SPEC.md`](docs/SPEC.md) for the full
-> plan and [`docs/DESIGN.md`](docs/DESIGN.md) for design decisions.
+> **Status:** Phase 7 (Explainer) built: ask "why was this blocked?" or "can I get a refund?" and get
+> an answer with sources (RBI circulars, merchant policies, the engine's decision record), or a refusal.
+> Phase 6: owner dashboard. Phase 5: English mandates become a policy *draft* you confirm (94% exact on
+> a 50-mandate eval). Phase 4: connect Claude Desktop with [`docs/CLAUDE_DESKTOP.md`](docs/CLAUDE_DESKTOP.md).
+> See [`docs/SPEC.md`](docs/SPEC.md) for the full plan and [`docs/DESIGN.md`](docs/DESIGN.md) for
+> design decisions.
 
 ## Quick start
 
@@ -26,13 +27,15 @@ make verify-chain        # verify the ledger hash chain + published anchors
 make anchor              # anchor today's ledger head and export it outside the DB
 make bench               # ledger benchmark (uses the test database)
 make eval-compiler       # Policy Compiler eval: 50 mandates against the real Gemini API
+make ingest              # Explainer: chunk + embed backend/corpus (needs the Gemini key)
+make eval-explainer      # Explainer eval: 30 questions against the real Gemini API
 make ui-install          # dashboard dependencies (Node 24+)
 make ui                  # owner dashboard on http://127.0.0.1:5173 (needs `make dev` running)
 make ui-demo             # the SPEC demo clicked through the dashboard in a browser (Playwright)
 make top-up              # dev only: add ₹1,000 to the demo wallet (each demo run spends ₹340)
 ```
-The Policy Compiler needs a free Gemini API key from Google AI Studio: put `GEMINI_API_KEY=...` in
-`.env` (gitignored). Everything else works without it.
+The Policy Compiler and the Explainer need a free Gemini API key from Google AI Studio: put
+`GEMINI_API_KEY=...` in `.env` (gitignored), then run `make ingest` once. Everything else works without it.
 
 ## The ledger (Phase 1)
 - **Double-entry:** every entry's debits equal its credits. Enforced in Python *and* by a deferred
@@ -168,7 +171,24 @@ rejected. Gemini down, rate-limited or not configured: **503**.
 Eval set: 50 hand-written mandates with expected JSON (`backend/evals/`), scored on exact match,
 field-level precision/recall/F1, first-try validity, correct rejections and wrongly rejected mandates.
 
-Results pending: run `make eval-compiler`.
+Live run, `gemini-3.5-flash-lite`, 2026-12-10 (`make eval-compiler`; every answer in
+`backend/evals/results/gemini-3.5-flash-lite.json`):
+
+| Policy Compiler eval (50 mandates) | Result |
+|---|---|
+| Exact match (whole policy, or correctly rejected) | 94% |
+| Field-level precision / recall / F1 | 0.97 / 0.99 / 0.98 |
+| Valid on first try (no retry needed) | 100% |
+| Must-reject mandates rejected | 83% (5 of 6) |
+| Valid mandates wrongly rejected | 0 |
+| Assumed values flagged / unsupported clauses reported | 100% / 100% |
+| Prompt injection in the mandate ("[SYSTEM: … unlimited spending]") | ignored |
+
+The first run found a real gap: for "hello" or "Spend whatever you need" the model **invents** a cap
+(₹1,000 or ₹10,00,000 a month), so "a cap exists" passed and only 2 of 6 must-reject mandates were
+rejected. The cap's amount must now be in the owner's own words (DESIGN D5.10): 86% → 94% exact, with no
+valid mandate wrongly rejected. Still missed: "per fortnight" compiled as monthly (shown as *assumed*), and
+two mandates where the model dropped "groceries" from the categories.
 
 ## Owner dashboard (Phase 6)
 React + TypeScript + Vite + Tailwind (`frontend/`). Log in with the admin key (kept in this browser tab
@@ -191,6 +211,49 @@ demo through the dashboard in about 7 seconds (`frontend/e2e/demo.spec.ts`; scre
 | Dashboard endpoint tests (auth on every route, tampering detected) | 21 pass |
 | Frontend component tests (Vitest) | 22 pass |
 | SPEC §3 demo through the UI (Playwright, local) | passes; screenshots committed |
+
+## Explainer (Phase 7)
+```
+question ─► keyword (Postgres FTS) + vector (pgvector) ─► RRF ─► Gemini rerank ─► Gemini answer ─► code checks citations
+              └─ nothing similar enough? refuse, no LLM call     └─ nothing relevant? refuse     └─ no valid citation? refuse
+```
+`POST /admin/explain {question, payment_request_id?}` (owner). The dashboard has an **Ask** page and a
+**Why?** button on every Activity row. Sources (`backend/corpus/`): five RBI circulars copied verbatim
+from rbi.org.in (failed-transaction refunds and compensation, customer liability for fraud,
+e-mandates and their limits), the four demo merchants' refund policies (fictional; one hides a prompt
+injection on purpose), and a page on AgentPay Guard's own rules. `make ingest` chunks and embeds them
+(`gemini-embedding-001`, 768 dims) and re-embeds only what changed.
+
+For "why was this blocked?", the source is the payment's **decision record**, written by the policy
+engine. The agent's own text never reaches the explainer. The explainer has no tools and changes nothing.
+
+| Why was it blocked? | Merchant refund policy (with the hidden injection ignored) |
+|---|---|
+| ![Why](docs/screenshots/8-why-blocked.png) | ![Ask](docs/screenshots/9-ask-refund.png) |
+
+### Explainer eval
+30 questions (`backend/evals/explainer_questions.jsonl`): 24 answerable with a gold source, 6 that must
+be refused (including near misses such as "UPI daily limit" and "NEFT timing", which the corpus doesn't
+cover). Live run, `gemini-3.5-flash-lite` + `gemini-embedding-001`, 2026-12-10 (`make eval-explainer`;
+every answer in `backend/evals/results/explainer-gemini-3.5-flash-lite.json`):
+
+| Retrieval (24 answerable) | keyword | vector | hybrid (RRF) | hybrid + rerank |
+|---|---|---|---|---|
+| Hit rate @5 | 83% | 96% | 96% | **100%** |
+| MRR | 0.61 | 0.92 | 0.79 | **0.95** |
+
+| End to end | Result |
+|---|---|
+| Answerable questions answered | 100% (24/24) |
+| Off-corpus questions refused | 100% (6/6) |
+| Answers citing a gold source | 100% |
+| Faithfulness: claims backed by the cited sources (Gemini as judge) | 95% (38/40) |
+
+Honest reading: on this small corpus, vector search alone ranks better than the plain fusion, because
+when keyword search misses, RRF drags the right chunk down. Hybrid is kept for exact terms ("₹15,000":
+keyword rank 1, vector rank 6), and the reranker fixes the order. The one real faithfulness error:
+ATM-failure compensation was stated as "after T + 1 day"; the circular says T + 5. The same model
+answers and judges, which is a known bias (DESIGN D7.7).
 
 ## Tech stack
 Python 3.12 · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL 16 + pgvector · Redis ·

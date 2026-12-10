@@ -1,7 +1,7 @@
 # Developer commands. Recipes are kept to plain `cd X && cmd` so they work the same
 # from Git Bash, cmd.exe (GNU make on Windows) and Linux CI.
 
-.PHONY: help install up down reset-db dev migrate seed test lint format verify-chain anchor bench eval-compiler ui-install ui ui-test ui-demo top-up
+.PHONY: help install up down reset-db dev migrate seed test lint format verify-chain anchor bench eval-compiler ingest eval-explainer ui-install ui ui-test ui-demo top-up
 
 help:
 	@echo "install   install Python deps (uv sync)"
@@ -23,6 +23,8 @@ help:
 	@echo "top-up        dev only: add another Rs 1,000 to the demo wallet"
 	@echo "ui-test       dashboard type check + tests"
 	@echo "eval-compiler run the 50-mandate Policy Compiler eval on Gemini (needs GEMINI_API_KEY)"
+	@echo "ingest    chunk + embed backend/corpus into the dev DB (re-embeds only what changed)"
+	@echo "eval-explainer run the 30-question Explainer eval on Gemini (needs make ingest first)"
 
 install:
 	cd backend && uv sync
@@ -65,6 +67,12 @@ bench:
 
 eval-compiler:
 	cd backend && uv run python -m app.compiler.eval_run
+
+ingest:
+	cd backend && uv run python -m app.explainer.ingest
+
+eval-explainer:
+	cd backend && uv run python -m app.explainer.eval_run
 
 ui-install:
 	cd frontend && npm ci

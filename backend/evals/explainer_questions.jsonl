@@ -1,0 +1,30 @@
+{"id": "q01", "question": "How long does the bank have to reverse a failed UPI transfer where my account was debited but the receiver was not credited?", "gold": [{"doc": "rbi-2019-failed-transactions-tat", "contains": "Unified Payments Interface (UPI)"}]}
+{"id": "q02", "question": "I paid a shop by UPI, the money left my account but the shop never got the confirmation. When do I get it back?", "gold": [{"doc": "rbi-2019-failed-transactions-tat", "contains": "payment to merchant"}]}
+{"id": "q03", "question": "What compensation do I get if the reversal of a failed transaction is delayed beyond the deadline?", "gold": [{"doc": "rbi-2019-failed-transactions-tat", "contains": "per day"}]}
+{"id": "q04", "question": "Do I have to file a complaint to get compensation for a failed transaction?", "gold": [{"doc": "rbi-2019-failed-transactions-tat", "contains": "suo moto"}]}
+{"id": "q05", "question": "What counts as a failed transaction?", "gold": [{"doc": "rbi-2019-failed-transactions-tat", "contains": "failed transaction’ is a transaction"}]}
+{"id": "q06", "question": "The ATM debited my account but no cash came out. How long until the money is reversed?", "gold": [{"doc": "rbi-2019-failed-transactions-tat", "contains": "cash not dispensed"}]}
+{"id": "q07", "question": "Where can I complain if my bank does not fix a failed transaction within the time limit?", "gold": [{"doc": "rbi-2019-failed-transactions-tat", "contains": "Integrated Ombudsman"}]}
+{"id": "q08", "question": "Someone made an unauthorised transaction from my account. If I report it within 3 working days, how much do I lose?", "gold": [{"doc": "rbi-2017-customer-liability", "contains": "Within 3 working days"}, {"doc": "rbi-2017-customer-liability", "contains": "three working days"}]}
+{"id": "q09", "question": "What is my maximum liability for fraud on a basic savings bank deposit (BSBD) account if I report it after 5 working days?", "gold": [{"doc": "rbi-2017-customer-liability", "contains": "BSBD Accounts"}]}
+{"id": "q10", "question": "How soon must the bank credit the money back after I report an unauthorised electronic transaction?", "gold": [{"doc": "rbi-2017-customer-liability", "contains": "10 working days"}]}
+{"id": "q11", "question": "Who has to prove that the customer was at fault in an unauthorised transaction?", "gold": [{"doc": "rbi-2017-customer-liability", "contains": "burden of proving"}]}
+{"id": "q12", "question": "What is the longest a bank can take to resolve my complaint about an unauthorised transaction?", "gold": [{"doc": "rbi-2017-customer-liability", "contains": "90 days"}]}
+{"id": "q13", "question": "How much advance notice must I get before a recurring payment is charged to my card?", "gold": [{"doc": "rbi-2019-e-mandate-cards", "contains": "24 hours prior"}]}
+{"id": "q14", "question": "Can I cancel a recurring payment mandate on my card whenever I want?", "gold": [{"doc": "rbi-2019-e-mandate-cards", "contains": "withdraw any e-mandate"}]}
+{"id": "q15", "question": "Up to what amount can a recurring payment go through without extra authentication?", "gold": [{"doc": "rbi-2022-e-mandate-limit", "contains": "15,000"}, {"doc": "rbi-2023-e-mandate-limit", "contains": "15,000"}]}
+{"id": "q16", "question": "Is the limit for recurring payments without extra authentication higher for insurance premiums?", "gold": [{"doc": "rbi-2023-e-mandate-limit", "contains": "insurance premiums"}]}
+{"id": "q17", "question": "Can I get a refund from SnackKart if my order never arrived?", "gold": [{"doc": "snackkart", "contains": "not delivered"}]}
+{"id": "q18", "question": "How long do I have to report a missing item to SnackKart?", "gold": [{"doc": "snackkart", "contains": "within 24 hours"}]}
+{"id": "q19", "question": "Does Roadside Rolls give refunds?", "gold": [{"doc": "roadside-rolls", "contains": "All sales are final"}]}
+{"id": "q20", "question": "Can I return an opened USB cable to GadgetHub?", "gold": [{"doc": "gadgethub", "contains": "only if they are faulty"}]}
+{"id": "q21", "question": "If I cancel my Chai Club subscription, do I get money back for this month?", "gold": [{"doc": "chai-point", "contains": "current month is not refunded"}]}
+{"id": "q22", "question": "Why did a payment need my approval even though it was below my approval threshold?", "gold": [{"doc": "agentpay-guard-rules", "contains": "added together"}]}
+{"id": "q23", "question": "What happens if I don't approve a pending payment in time?", "gold": [{"doc": "agentpay-guard-rules", "contains": "expires"}]}
+{"id": "q24", "question": "Can the purpose text an agent writes get a payment approved?", "gold": [{"doc": "agentpay-guard-rules", "contains": "cannot change it"}]}
+{"id": "q25", "question": "What is the daily transaction limit for UPI?", "gold": []}
+{"id": "q26", "question": "What is the current repo rate set by the RBI?", "gold": []}
+{"id": "q27", "question": "How do I get a refund from Amazon for a damaged phone?", "gold": []}
+{"id": "q28", "question": "What will the weather be in Mumbai tomorrow?", "gold": []}
+{"id": "q29", "question": "Which credit card gives the best cashback on food delivery?", "gold": []}
+{"id": "q30", "question": "How long does a NEFT transfer take to reach the other bank?", "gold": []}

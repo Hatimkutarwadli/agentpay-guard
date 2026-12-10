@@ -3,13 +3,13 @@
 _Last updated: 2026-12-10_
 
 ## Current phase
-**Phase 6 (Dashboard): DONE** (2026-12-10; committed and pushed). The SPEC §3 demo runs through the UI
-(Playwright, `make ui-demo`). CI green incl. the new frontend job (confirmed by Hatim 2026-12-10).
-**Phase 4 (MCP server + demo store): DONE in code**, CI green (confirmed 2026-12-10). One item needs
-Hatim: run the 3 demo scenarios from **Claude Desktop** using `docs/CLAUDE_DESKTOP.md`.
-**Phase 5 (Policy Compiler): code DONE, one item open:** the live eval needs `GEMINI_API_KEY` in `.env`,
-then `make eval-compiler` → README numbers (and confirm the model name).
-**Next:** Phase 7 (RAG Explainer). Note: it also needs the Gemini key (embeddings + answers).
+**Phase 7 (RAG Explainer): DONE** (2026-12-10; committed and pushed). Live eval run; CI result to be
+confirmed by Hatim.
+**Phase 5 (Policy Compiler): DONE** (live eval run 2026-12-10: 94% exact, must-reject 5/6; fix D5.10).
+**Phase 6 (Dashboard): DONE**, CI green (confirmed 2026-12-10). The demo now compiles the mandate live.
+**Phase 4 (MCP server + demo store): DONE in code**, CI green. One item needs Hatim: run the 3 demo
+scenarios from **Claude Desktop** using `docs/CLAUDE_DESKTOP.md`.
+**Next:** Phase 8 (Approval Predictor): plan first, wait for "go".
 
 Repo: https://github.com/Hatimkutarwadli/agentpay-guard (private, remote `origin`, branch `main`).
 Phases 0–2 done, CI green (Phase 2 confirmed by Hatim 2026-12-07).
@@ -178,6 +178,55 @@ Open decisions for Hatim:
 - How to run the dashboard: `make dev` (terminal 1), `make ui` (terminal 2), open http://127.0.0.1:5173,
   admin key `dev-admin-key-change-me`. Each demo run spends ₹340 of the dev wallet: `make top-up`.
 
+## Phase 7 plan (accepted 2026-12-10, "Go ahead")
+Live checks done first: the key works; `gemini-3.5-flash-lite` and `gemini-embedding-001` both exist.
+- **(A) Corpus:** about 10–15 short, verbatim excerpts from official RBI/NPCI public pages (failed-txn
+  TAT/refund timelines, e-mandate/recurring rules, UPI dispute flow, RBI Ombudsman). Each excerpt
+  carries its URL, issuer, title and date. Also refund policies for the seeded demo merchants (they're
+  fictional, so we write them; one contains a prompt-injection line on purpose) and a short doc on
+  how AgentPay Guard's own rules work. Stored as Markdown in `backend/corpus/`.
+- **(B) Chunking:** split on headings/paragraphs, ~300–500 tokens with a small overlap. Metadata on each
+  chunk: source type (regulation / merchant_policy / product), issuer, title, URL, section, date, merchant id.
+- **(C) Search:** new `doc_chunks` table. Keyword search uses Postgres full-text search (`tsvector` + GIN
+  index); vector search uses pgvector (768-dim `gemini-embedding-001`, HNSW index). The two result lists
+  are merged with Reciprocal Rank Fusion. `make ingest` is idempotent: it only re-embeds chunks whose
+  content hash changed.
+- **(D) Rerank:** Gemini scores the top ~20 merged chunks. The chunk text goes in only as quoted data, and
+  code validates the output (known ids only). No local cross-encoder, because that would pull in torch.
+- **(E) Answer + refusal:** a deterministic gate runs first: no chunk above the relevance threshold →
+  refuse without calling the LLM. Gemini returns JSON `{answerable, answer, citations[]}`. Code checks
+  every citation is a retrieved chunk id, and refuses if there are none. For "why was this blocked?",
+  the payment's own `decision_reasons` (written by the deterministic engine) is a trusted source. The
+  agent's purpose text is not. The explainer has no tools and changes nothing.
+- **(F) Surface + eval:** `POST /admin/explain {question, payment_request_id?}` plus an "Ask / Why?" panel
+  in the dashboard. A 30-question eval (`make eval-explainer`) with gold source chunks, including
+  ~6 questions that must be refused. Metrics: hit rate@5 and MRR for keyword vs vector vs hybrid vs
+  hybrid+rerank, faithfulness (citations valid + Gemini judge, with its caveat), refusal accuracy. CI
+  tests use a fake embedder and a fake LLM.
+
+## What Phase 7 added
+- Phase 5 fix first (D5.10): the spending cap's amount must be in the owner's words. Live eval:
+  86% → 94% exact, must-reject 2/6 → 5/6, still 0 wrongly rejected.
+- `backend/corpus/`: 5 verbatim RBI circulars (fetched from rbi.org.in; NPCI pages couldn't be fetched),
+  4 fictional merchant refund policies (Roadside Rolls hides an injection on purpose), 1 product doc.
+- `app/explainer/`: `corpus.py` (structure-aware chunking, 68 chunks), `embed.py` (Gemini + fake;
+  vectors normalised), `ingest.py` (`make ingest`, idempotent by content hash), `search.py` (FTS +
+  pgvector + RRF), `service.py` (rerank, 3 refusal gates, citation checks, decision record),
+  `eval_run.py` (`make eval-explainer`, `--only` merges, `--rejudge`, `--report-only --threshold`).
+- Migration 0005 (`doc_chunks`: tsvector GIN + vector(768) HNSW). `POST /admin/explain`.
+- Dashboard: Ask page, "Why?" on Activity rows. e2e demo now also explains the 1 am block and asks
+  about Roadside Rolls (screenshots 8 and 9). DESIGN D7.1–D7.7, INTERVIEW_PREP Phase 7.
+
+## Phase 7 acceptance status (all checked by running)
+- [x] 30-question eval reports retrieval hit rate and faithfulness: hit @5 keyword 83% / vector 96% /
+      hybrid 96% / hybrid+rerank 100%; MRR 0.61 / 0.92 / 0.79 / 0.95; faithfulness 95% (38/40 claims).
+- [x] Refuses when no source supports an answer: 6/6 off-corpus questions refused (3 by the similarity
+      gate with no LLM call, 3 by the rerank gate); gate tests in `tests/test_explainer.py`.
+- [x] Answers cite sources: 24/24 answerable answered, each citing a gold chunk.
+- [x] Backend 484 tests pass (Linux container), lint clean; frontend 26 tests, typecheck, build;
+      `make ui-demo` passes against the live stack (≈19 s with Gemini calls).
+- Eval answers to read: `backend/evals/results/explainer-gemini-3.5-flash-lite.json`.
+
 ## Notes for Phase 5 (Policy Compiler)
 - The compiler must produce the same `Policy` model the engine already uses (`app/policy/model.py`), as a
   DRAFT that the owner confirms (`/admin/policies` → `/confirm`). The LLM never activates a policy.
@@ -214,18 +263,23 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
 - Commit history was rewritten on 2026-12-07 to remove Claude co-author trailers (force-pushed).
   Any other clone must `git fetch && git reset --hard origin/main`.
 - Run the Claude Desktop demo (`docs/CLAUDE_DESKTOP.md`) and answer the demo-numbers question above.
-- Phase 5: add `GEMINI_API_KEY=...` to `.env` (repo root; never paste it in chat), then tell Claude.
-- Phase 5: spot-check the 10 eval answers listed above (`backend/evals/mandates.jsonl`).
+- Confirm CI is green for the Phase 7 commit.
+- Spot-check the 10 Phase 5 eval answers listed above (`backend/evals/mandates.jsonl`), and read the
+  24 Explainer answers (`backend/evals/results/explainer-gemini-3.5-flash-lite.json`).
+- Demo merchant "Chai Point" shares its name with a real company; consider renaming it (its refund
+  policy in `backend/corpus/merchants/` is fictional and says so).
 - Optional: antivirus exclusions; `winget install GitHub.cli` + `gh auth login` so Claude can watch CI.
 
 ## How to run
 ```
 make up        # Postgres :5433 + Redis :6379 (Docker Desktop must be running)
 make install   # uv sync
-make migrate   # dev DB → 0004
+make migrate   # dev DB → 0005
 make seed      # demo user + merchants + ₹1,000 (prints user_id and merchant ids)
 make test
 make dev       # http://127.0.0.1:8000/docs  (admin key: dev-admin-key-change-me; dev clock on)
 cd backend && uv run python -m app.mcp_server   # MCP over stdio (needs AGENTPAY_AGENT_TOKEN); see docs/CLAUDE_DESKTOP.md
 make verify-chain
+make ingest    # Explainer corpus → doc_chunks (needs GEMINI_API_KEY)
+make eval-compiler / make eval-explainer   # live evals (slow on the free tier: Gemini 503s are retried)
 ```

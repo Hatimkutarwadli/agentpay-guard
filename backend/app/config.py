@@ -64,6 +64,13 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     gemini_timeout_s: float = 30.0
 
+    # Explainer (Phase 7): RAG over backend/corpus. Uses the same Gemini key.
+    gemini_embedding_model: str = "gemini-embedding-001"
+    embedding_dim: int = 768  # must match the vector(768) column (migration 0005)
+    # Gate 1: below this cosine similarity to every passage, refuse without asking the LLM.
+    # Calibrated on the eval set for gemini-embedding-001 at 768 dims (DESIGN D7.5).
+    explainer_min_similarity: float = 0.60
+
     # Dev-only demo aid: a movable clock (see app/devclock.py). Off unless asked for, even in
     # dev, so a deployment that forgets APP_ENV (default "dev") doesn't get a time machine.
     # `make dev` turns it on (backend/dev.env). Both are refused outside dev.

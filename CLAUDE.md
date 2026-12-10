@@ -82,5 +82,8 @@ via winget. If a fresh shell can't find them, add `%LOCALAPPDATA%\Microsoft\WinG
 - `make ui-install` / `make ui` / `make ui-test` — dashboard deps / dev server on 127.0.0.1:5173 / typecheck + Vitest
 - `make ui-demo` — Playwright: SPEC §3 demo through the dashboard (needs `make dev` + `make ui`); `make top-up` refills the dev wallet
 - `make eval-compiler` — 50-mandate Policy Compiler eval on the real Gemini API (needs `GEMINI_API_KEY` in `.env`)
+- `make ingest` — chunk + embed `backend/corpus` into the dev DB (only changed chunks are re-embedded)
+- `make eval-explainer` — 30-question Explainer eval on Gemini (after `make ingest`); add `--report-only`
+  via `cd backend && uv run python -m app.explainer.eval_run --report-only --threshold X` to re-score
 - Fast feedback on this laptop: run the suite in a Linux container (Windows Python is slowed down by
   antivirus scanning). See the docker command in `docs/PROGRESS.md`.

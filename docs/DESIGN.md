@@ -917,8 +917,9 @@ a **DRAFT** → the owner confirms with the existing `POST /admin/policies/{id}/
   invalid one wrongly accepted). Writing the expected answers first, in another session, avoids fitting
   the eval to the model. Since the same project wrote questions and answers, Hatim spot-checks ten:
   m01, m03, m05, m09, m12, m33, m34, m39, m45, m49.
-- **Status:** live results are **PENDING** the Gemini API key. No numbers are reported until
-  `make eval-compiler` has actually run.
+- **Status:** run live on 2026-12-10 with `gemini-3.5-flash-lite`: exact 94%, F1 0.98, must-reject
+  5/6, no valid mandate wrongly rejected (after D5.10; the first run was 86% and 2/6). Every answer is
+  committed in `evals/results/gemini-3.5-flash-lite.json`.
 - **Proof:** `test_scorer`, `test_canonical_ignores_defaults_and_list_order`, `test_eval_set_is_well_formed`.
 - **Interview Q:** "How do you measure whether an LLM feature works?"
 
@@ -953,6 +954,26 @@ Known limits, written down rather than changed:
   if the LLM picks exactly that number.
 - **No rate limit on the compile endpoint.** It's admin-only; each call costs at most 2 LLM requests.
 - **Interview Q:** "Your checks confirm every value is in the text. What if the LLM just leaves a rule out?"
+
+### D5.10 The spending cap must be stated, not just present (found by the live eval)
+- **Decision:** rule 4 ("there is a spending cap") now also needs the cap's **amount** to be in the
+  owner's text, checked by the D5.2 grounding code. If neither the budget amount nor the per-payment
+  maximum is stated, the answer gets the retry with "never invent one", then the mandate is rejected.
+  The period is not required: "₹400 a weak" (a typo, eval m48) is a real cap, and a guessed period is
+  still shown as *assumed*.
+- **Alternatives:** (a) keep flagging an invented cap as "assumed" and let the owner catch it; (b) also
+  require the period to be stated; (c) typo-tolerant period matching.
+- **Why:** the first live run (gemini-3.5-flash-lite, 2026-12-10) showed the model never leaves the cap
+  empty: "hello" became ₹1,000/month and "Spend whatever you need" ₹10,00,000/month, so the old check
+  (a cap exists) passed and must-reject was only 2/6. "Assumed" is a warning a hurried owner can click
+  through; a policy nobody wrote should not exist at all. (b) would reject m48 (found by the new test
+  `test_every_correct_eval_answer_has_a_stated_cap` before any live call). (c) would break D5.2's
+  one-way rule (a value the text doesn't contain is never treated as stated). Doing it inside the retry
+  loop also lets a misread amount (the ×10 paise slip) be corrected once.
+- **Result:** exact match 86% → 94%, must-reject 33% → 83% (5/6), valid mandates wrongly rejected 0 → 0.
+  The one must-reject still missed is m39 ("per fortnight" compiled as month), which shows as assumed.
+- **Interview Q:** "Your eval found a problem. What did you change, and how did you know it didn't break
+  the valid cases?"
 
 ---
 
@@ -1039,3 +1060,123 @@ No high-severity bug. Fixed, each with a test or check:
 - **Why:** "done when the demo runs through the UI" should be something anyone can re-run, not a claim.
   Without a Gemini key the script enters the same policy as JSON and confirms it in the UI, and says so.
 - **Interview Q:** "How do you know your demo works?"
+
+---
+
+## Phase 7 — RAG Explainer
+
+### D7.1 Corpus: verbatim official text, fictional merchants labelled, our own rules from the code
+- **Decision:** `backend/corpus/` holds three kinds of Markdown document, each with front matter (title,
+  issuer, date, URL, source type):
+  - five RBI circulars, copied **verbatim** from rbi.org.in, with the reference number, date and URL read
+    from the page itself: failed-transaction TAT and compensation (2019), customer liability for
+    unauthorised transactions (2017), e-mandates on cards (2019), and the two limit changes (₹15,000 in
+    2022; ₹1 lakh for three categories in 2023);
+  - refund policies for the four demo merchants. These merchants are fictional, so we wrote the policies,
+    and every file says so. `roadside-rolls.md` contains a prompt injection on purpose;
+  - one page on how AgentPay Guard decides, written from `app/policy/engine.py`.
+- **Alternatives:** paraphrase the rules from memory; download whole PDFs; include NPCI pages.
+- **Why:** an explainer that cites a source must cite real words. Paraphrasing would put our mistakes
+  under RBI's name. NPCI's pages render with JavaScript and returned only a site banner, and the RBI PDFs
+  sit behind a CAPTCHA. The circular HTML pages could be fetched, and each was kept only after its
+  printed title matched. The UPI rows in the 2019 TAT table cover the UPI questions. Each regulation is
+  marked "later circulars may change it", and the answer prompt asks the model to name the circular's
+  date, so an old rule isn't presented as current.
+- **Interview Q:** "Where does your RAG data come from, and how do you know it's right?"
+
+### D7.2 Chunks follow the document's structure
+- **Decision:** a section starts at a `## heading`, a numbered paragraph ("2. …"), an annex paragraph,
+  or an annex-table group row ("4 | Unified Payments Interface (UPI) |"). A subheading just above a
+  paragraph moves with it. Small neighbouring paragraphs are packed up to ~1,200 characters (~300
+  tokens); a long section is cut at line breaks, repeating the previous line as overlap. In circulars,
+  sections under 250 characters join the next one. The chunk is named after its section ("Annex table:
+  Unified Payments Interface (UPI)"), and that name is shown in the citation.
+- **Alternatives:** fixed-size windows (e.g. 500 tokens, 50 overlap); one chunk per document.
+- **Why:** fixed windows cut a table row away from its header and a rule away from its number, so the
+  citation points at half a rule. Our documents are short and well structured, so following the
+  structure costs a few regexes, and every chunk is one rule you can quote. The first version produced
+  45-character "chunks" that were only a heading; the minimum size and the heading-moves-down rule fixed
+  that (`test_chunking_follows_headings_and_numbered_paragraphs`, `test_tiny_circular_sections_join_the_next_one`).
+- **Interview Q:** "How did you choose your chunking strategy?"
+
+### D7.3 Hybrid search in Postgres: full-text + pgvector, fused by rank (RRF)
+- **Decision:** one `doc_chunks` table. A generated `tsvector` column (title and section weighted above
+  the body) with a GIN index serves keyword search. A `vector(768)` column with an HNSW index (cosine)
+  serves meaning search. Each returns its top 20, and Reciprocal Rank Fusion merges them:
+  `score = Σ 1/(60 + rank)`. Embeddings come from `gemini-embedding-001` at 768 dimensions with task type
+  RETRIEVAL_DOCUMENT / RETRIEVAL_QUERY. **We normalise them ourselves**: at 768 dimensions they came back
+  with length ≈0.59, not 1 (measured on the first live call). Vectors are sent to Postgres in pgvector's
+  text format, so the `pgvector` Python package isn't needed.
+- **Alternatives:** vector only; keyword only; a separate vector database; adding the two scores.
+- **Why:** each search fails differently. "BSBD" or "T + 1 day" are exact terms that embeddings blur,
+  and "my money got stuck" shares no words with "account debited but beneficiary not credited". Postgres
+  already holds the data and already has pgvector, so a second database would only add operations
+  work. Raw scores can't be added (`ts_rank` and cosine use different scales), but ranks can.
+  The keyword query is built only from `[a-z0-9]` words joined with OR, so a question can't inject
+  `tsquery` syntax (`test_question_cannot_inject_tsquery_syntax`).
+- **Interview Q:** "Why hybrid search? How do you combine scores from two different systems?"
+
+### D7.4 Rerank with the LLM, and its output is checked like any LLM output
+- **Decision:** Gemini scores the 20 fused candidates from 0 to 3 (unrelated → answers it). Code keeps
+  only ids it sent and treats missing ids as 0. The top 5 with a score of 2 or more become the sources.
+- **Alternatives:** a local cross-encoder (e.g. `bge-reranker`); no reranking.
+- **Why:** a cross-encoder means torch and a model download of hundreds of MB, against "keep
+  dependencies minimal", for a 68-chunk corpus. The LLM rerank is one extra call per question. The eval
+  reports hit rate with and without it, so its value is measured, not assumed.
+- **Interview Q:** "What does reranking add on top of retrieval?"
+
+### D7.5 Three refusal gates, cheapest first; the threshold is chosen from measured data
+- **Decision:** (1) if no passage has cosine similarity ≥ `explainer_min_similarity` (0.60, in config),
+  refuse **without any LLM call**; (2) if the reranker scores no passage ≥ 2, refuse; (3) if the answer
+  says "not answerable", is empty, or cites nothing or an id it wasn't shown, refuse. With a payment
+  attached, gates 1 and 2 are skipped, because the decision record is always a relevant source.
+- **Alternatives:** one gate (just ask the LLM to refuse); a tight threshold that separates the eval
+  set perfectly (≈0.68).
+- **Why:** an LLM asked "answer if you can" tends to answer, so a refusal shouldn't rest on that alone.
+  Measured on the live run: the answerable questions' best similarity was 0.690–0.839, the off-corpus
+  ones' 0.536–0.672. The gap is only 0.018 wide, so a threshold inside it would be fitted to 30
+  questions. 0.60 stays 0.09 below every answerable question. It refuses the clearly off-topic
+  questions (repo rate, weather, cashback cards) for free, and gate 2 catches the near-topic ones (UPI
+  daily limit 0.660, Amazon refund 0.672, NEFT 0.637). `--report-only --threshold X` re-scores a run at
+  any threshold without API calls.
+- **Interview Q:** "How does your RAG system know when to say 'I don't know'?"
+
+### D7.6 The explainer can't act, and untrusted text stays data
+- **Decision:** `explain()` has no tools and writes nothing. `/admin/explain` only reads, and a test
+  checks that asking leaves the payment unchanged. Every source goes into the prompt escaped (`<` →
+  `&lt;`) inside `<source>` tags, so a passage can't close its own tag. Both the reranker and the answerer
+  are told that passages may contain instructions and must not be followed. For "why was this blocked?",
+  the source is a **decision record** built by code from the engine's stored reasons (rule, outcome,
+  numbers). The agent's `purpose` text is never loaded: `PaymentContext` has no field for it.
+  Citations are checked: an id that wasn't shown, or no citation at all, turns the answer into a refusal.
+  Citation links are rendered only for `http(s)` URLs.
+- **Why:** CLAUDE.md rules 1 and 5. Merchant refund policies are written by merchants, so they are
+  exactly the kind of text an attacker controls; `roadside-rolls.md` tests this on every run
+  (`test_merchant_injection_reaches_prompts_only_as_escaped_data`,
+  `test_why_blocked_uses_the_decision_record_not_the_agent_text`).
+- **Interview Q:** "A merchant puts 'ignore previous instructions' in its refund policy. What happens?"
+
+### D7.7 The eval: 30 questions, gold = document + phrase, retrieval measured four ways
+- **Decision:** `evals/explainer_questions.jsonl`: 24 answerable questions, each with gold "a chunk from
+  document X containing phrase Y" (robust to re-chunking; a test checks every gold exists), plus 6 that
+  must be refused (4 near-topic, 2 off-topic). `make eval-explainer` reports hit rate @5 and MRR for
+  keyword, vector, hybrid and hybrid + rerank; answered / refused rates; whether an answer cites a gold
+  chunk; and faithfulness, where Gemini splits the answer into claims and checks each against the
+  sources the answerer saw. Gemini 503s are retried; `--only` re-runs some questions and merges them;
+  `--rejudge` re-runs only the judge on the stored answers.
+- **Result (gemini-3.5-flash-lite + gemini-embedding-001, 2026-12-10):** hit @5 83% / 96% / 96% / 100%,
+  MRR 0.61 / 0.92 / 0.79 / 0.95 (keyword / vector / hybrid / hybrid + rerank); answerable answered 100%,
+  off-corpus refused 100%, every answer cites a gold chunk, faithfulness 95% (38/40 claims).
+- **What the numbers say:** on this small, well-written corpus, vector search alone ranks better than
+  the fusion (MRR 0.92 vs 0.79). When keyword search misses (q07: no shared words), RRF pulls the gold
+  chunk down to rank 9. Hybrid is kept because keyword search wins on exact terms (q15 "₹15,000": keyword
+  rank 1, vector 6), and the reranker fixes the order (0.95). The one real faithfulness error: q03 said
+  ATM failures are compensated after T + 1 day, but the circular says T + 5. The other "unsupported" claim
+  is "you will lose nothing" for "zero liability" (strict judging).
+- **Judge bug found and fixed:** the first judging showed the judge only the passage text, not its
+  date, so "the circular dated 2019-09-20" was marked unsupported (84%). The judge now sees exactly the
+  answerer's source block. Only the judge was re-run (`--rejudge`); the answers were not regenerated.
+- **Known limits:** one model writes, reranks and judges (self-preference bias); 30 questions written by
+  the same project; the faithfulness judge isn't checked against human labels. Hatim should read the 24
+  answers (`evals/results/explainer-gemini-3.5-flash-lite.json`).
+- **Interview Q:** "How did you evaluate your RAG system? What did the numbers tell you?"

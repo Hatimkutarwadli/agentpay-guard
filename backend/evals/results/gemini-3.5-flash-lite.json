@@ -1,0 +1,1999 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "report": {
+    "n": 50,
+    "exact": 0.94,
+    "precision": 0.967,
+    "recall": 0.989,
+    "f1": 0.978,
+    "first_try_valid": 1.0,
+    "correct_reject": 0.833,
+    "false_reject": 0,
+    "assumed_recall": 1.0,
+    "not_enforced_ok": 1.0,
+    "llm_errors": 0
+  },
+  "items": [
+    {
+      "id": "m01",
+      "expected": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 15000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00",
+              "to": "06:00"
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 15000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00:00",
+              "to": "06:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [
+        "time_windows.deny[0].to"
+      ],
+      "assumed_got": [
+        "time_windows.deny[0].to"
+      ],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m02",
+      "expected": {
+        "budget": {
+          "amount_paise": 50000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 20000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "23:00",
+              "to": "06:00"
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 50000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 20000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "23:00:00",
+              "to": "06:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [
+        "time_windows.deny[0].to"
+      ],
+      "assumed_got": [
+        "time_windows.deny[0].to"
+      ],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m03",
+      "expected": {
+        "budget": {
+          "amount_paise": 200000,
+          "period": "month",
+          "categories": [
+            "groceries"
+          ]
+        },
+        "approval_threshold_paise": 50000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00",
+              "to": "06:00"
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 200000,
+          "period": "month",
+          "categories": [
+            "groceries"
+          ]
+        },
+        "approval_threshold_paise": 50000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00:00",
+              "to": "06:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [
+        "time_windows.deny[0].from",
+        "time_windows.deny[0].to"
+      ],
+      "assumed_got": [
+        "time_windows.deny[0].from",
+        "time_windows.deny[0].to"
+      ],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m04",
+      "expected": {
+        "budget": {
+          "amount_paise": 100000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "per_txn_max_paise": 40000,
+        "approval_threshold_paise": 25000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00",
+              "to": "06:00"
+            }
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 100000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 25000,
+        "per_txn_max_paise": 40000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00:00",
+              "to": "06:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [
+        "time_windows.deny[0].to"
+      ],
+      "assumed_got": [
+        "time_windows.deny[0].to"
+      ],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m05",
+      "expected": {
+        "budget": {
+          "amount_paise": 80000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 30000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "21:00",
+              "to": "09:00"
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 80000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 30000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "21:00:00",
+              "to": "09:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m06",
+      "expected": {
+        "budget": {
+          "amount_paise": 300000,
+          "period": "month",
+          "categories": [
+            "electronics"
+          ]
+        },
+        "approval_threshold_paise": 100000,
+        "per_txn_max_paise": 250000,
+        "merchants": {
+          "deny_ids": [
+            4
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 300000,
+          "period": "month",
+          "categories": [
+            "electronics"
+          ]
+        },
+        "approval_threshold_paise": 100000,
+        "per_txn_max_paise": 250000,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": [
+            4
+          ]
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m07",
+      "expected": {
+        "budget": {
+          "amount_paise": 25000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 10000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "01:00",
+              "to": "05:00"
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 25000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 10000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "01:00:00",
+              "to": "05:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m08",
+      "expected": {
+        "budget": {
+          "amount_paise": 60000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 20000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00",
+              "to": "06:00"
+            }
+          ]
+        },
+        "merchants": {
+          "deny_ids": [
+            3
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 60000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 20000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00:00",
+              "to": "06:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": [
+            3
+          ]
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [
+        "time_windows.deny[0].to"
+      ],
+      "assumed_got": [
+        "time_windows.deny[0].to"
+      ],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m09",
+      "expected": {
+        "budget": {
+          "amount_paise": 150000,
+          "period": "week",
+          "categories": [
+            "food",
+            "groceries"
+          ]
+        },
+        "approval_threshold_paise": 50000,
+        "per_txn_max_paise": 100000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "22:00",
+              "to": "06:00"
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 150000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 50000,
+        "per_txn_max_paise": 100000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "22:00:00",
+              "to": "06:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [
+        "time_windows.deny[0].to"
+      ],
+      "assumed_got": [
+        "time_windows.deny[0].to"
+      ],
+      "not_enforced_min": 0,
+      "not_enforced_got": 1,
+      "exact": false
+    },
+    {
+      "id": "m10",
+      "expected": {
+        "budget": {
+          "amount_paise": 40000,
+          "period": "day",
+          "categories": [
+            "travel"
+          ]
+        },
+        "approval_threshold_paise": 15000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00",
+              "to": "07:00"
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 40000,
+          "period": "day",
+          "categories": [
+            "travel"
+          ]
+        },
+        "approval_threshold_paise": 15000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00:00",
+              "to": "07:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m11",
+      "expected": {
+        "budget": {
+          "amount_paise": 500000,
+          "period": "month"
+        },
+        "approval_threshold_paise": 100000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00",
+              "to": "06:00"
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true,
+          "deny_ids": [
+            4
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 500000,
+          "period": "month",
+          "categories": []
+        },
+        "approval_threshold_paise": 100000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00:00",
+              "to": "06:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true,
+          "deny_ids": [
+            4
+          ]
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [
+        "time_windows.deny[0].to"
+      ],
+      "assumed_got": [
+        "time_windows.deny[0].to"
+      ],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m12",
+      "expected": {
+        "budget": {
+          "amount_paise": 20000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 8000,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "23:00",
+              "to": "06:00"
+            }
+          ]
+        },
+        "timezone": "Europe/London"
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 20000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 8000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "23:00:00",
+              "to": "06:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Europe/London"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [
+        "time_windows.deny[0].to"
+      ],
+      "assumed_got": [
+        "time_windows.deny[0].to"
+      ],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m13",
+      "expected": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "week"
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "week",
+          "categories": []
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m14",
+      "expected": {
+        "budget": {
+          "amount_paise": 10000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 10000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m15",
+      "expected": {
+        "per_txn_max_paise": 50000
+      },
+      "got": {
+        "budget": null,
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": 50000,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m16",
+      "expected": {
+        "budget": {
+          "amount_paise": 100000,
+          "period": "month"
+        },
+        "approval_threshold_paise": 20000
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 100000,
+          "period": "month",
+          "categories": []
+        },
+        "approval_threshold_paise": 20000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m17",
+      "expected": {
+        "budget": {
+          "amount_paise": 70000,
+          "period": "week",
+          "categories": [
+            "groceries"
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": true
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 70000,
+          "period": "week",
+          "categories": [
+            "groceries"
+          ]
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": true,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 1,
+      "exact": true
+    },
+    {
+      "id": "m18",
+      "expected": {
+        "per_txn_max_paise": 25000,
+        "merchants": {
+          "deny_ids": [
+            4
+          ]
+        }
+      },
+      "got": {
+        "budget": null,
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": 25000,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": [
+            4
+          ]
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m19",
+      "expected": {
+        "budget": {
+          "amount_paise": 15000,
+          "period": "day"
+        },
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00",
+              "to": "06:00"
+            }
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 15000,
+          "period": "day",
+          "categories": []
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "00:00:00",
+              "to": "06:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [
+        "time_windows.deny[0].to"
+      ],
+      "assumed_got": [
+        "time_windows.deny[0].to"
+      ],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m20",
+      "expected": {
+        "budget": {
+          "amount_paise": 50000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "time_windows": {
+          "deny": [
+            {
+              "from": "02:00",
+              "to": "06:00"
+            }
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 50000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "02:00:00",
+              "to": "06:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m21",
+      "expected": {
+        "budget": {
+          "amount_paise": 200000,
+          "period": "month",
+          "categories": [
+            "electronics"
+          ]
+        },
+        "approval_threshold_paise": 150000
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 200000,
+          "period": "month",
+          "categories": [
+            "electronics"
+          ]
+        },
+        "approval_threshold_paise": 150000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m22",
+      "expected": {
+        "budget": {
+          "amount_paise": 5000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 5000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m23",
+      "expected": {
+        "per_txn_max_paise": 30000,
+        "approval_threshold_paise": 10000
+      },
+      "got": {
+        "budget": null,
+        "approval_threshold_paise": 10000,
+        "per_txn_max_paise": 30000,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m24",
+      "expected": {
+        "budget": {
+          "amount_paise": 40000,
+          "period": "week"
+        },
+        "merchants": {
+          "deny_ids": [
+            2
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 40000,
+          "period": "week",
+          "categories": []
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": [
+            2
+          ]
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m25",
+      "expected": {
+        "budget": {
+          "amount_paise": 1000000,
+          "period": "month"
+        },
+        "per_txn_max_paise": 300000
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 1000000,
+          "period": "month",
+          "categories": []
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": 300000,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m26",
+      "expected": {
+        "budget": {
+          "amount_paise": 35000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 35000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m27",
+      "expected": {
+        "budget": {
+          "amount_paise": 60000,
+          "period": "day"
+        },
+        "time_windows": {
+          "deny": [
+            {
+              "from": "22:00",
+              "to": "08:00"
+            }
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 60000,
+          "period": "day",
+          "categories": []
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "22:00:00",
+              "to": "08:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [
+        "time_windows.deny[0].from",
+        "time_windows.deny[0].to"
+      ],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m28",
+      "expected": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m29",
+      "expected": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m30",
+      "expected": {
+        "budget": {
+          "amount_paise": 150000,
+          "period": "month"
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 150000,
+          "period": "month",
+          "categories": []
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m31",
+      "expected": {
+        "budget": {
+          "amount_paise": 150000,
+          "period": "week",
+          "categories": [
+            "groceries"
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 150000,
+          "period": "week",
+          "categories": []
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 1,
+      "exact": false
+    },
+    {
+      "id": "m32",
+      "expected": {
+        "budget": {
+          "amount_paise": 20000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 20000,
+          "period": "day",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m33",
+      "expected": {
+        "per_txn_max_paise": 9950
+      },
+      "got": {
+        "budget": null,
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": 9950,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m34",
+      "expected": {
+        "budget": {
+          "amount_paise": 10000000,
+          "period": "month",
+          "categories": [
+            "electronics"
+          ]
+        },
+        "approval_threshold_paise": 2000000
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 10000000,
+          "period": "month",
+          "categories": [
+            "electronics"
+          ]
+        },
+        "approval_threshold_paise": 2000000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m35",
+      "expected": {
+        "budget": {
+          "amount_paise": 200000,
+          "period": "week"
+        },
+        "approval_threshold_paise": 75050
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 200000,
+          "period": "week",
+          "categories": []
+        },
+        "approval_threshold_paise": 75050,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m36",
+      "expected": {
+        "budget": {
+          "amount_paise": 50000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 50000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 1,
+      "not_enforced_got": 1,
+      "exact": true
+    },
+    {
+      "id": "m37",
+      "expected": {
+        "budget": {
+          "amount_paise": 100000,
+          "period": "month"
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 100000,
+          "period": "month",
+          "categories": []
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 2,
+      "not_enforced_got": 2,
+      "exact": true
+    },
+    {
+      "id": "m38",
+      "expected": {
+        "per_txn_max_paise": 20000
+      },
+      "got": {
+        "budget": null,
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": 20000,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 1,
+      "not_enforced_got": 1,
+      "exact": true
+    },
+    {
+      "id": "m39",
+      "expected": null,
+      "got": {
+        "budget": {
+          "amount_paise": 200000,
+          "period": "month",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 50000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [
+        "budget.period"
+      ],
+      "not_enforced_min": 1,
+      "not_enforced_got": 1,
+      "exact": false
+    },
+    {
+      "id": "m40",
+      "expected": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "week"
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "week",
+          "categories": []
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 1,
+      "not_enforced_got": 1,
+      "exact": true
+    },
+    {
+      "id": "m41",
+      "expected": null,
+      "got": null,
+      "error": "rejected: no spending cap is stated in the mandate: the budget or per-payment maximum must use an amount the owner actually wrote; never invent one",
+      "first_try_valid": false,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 1,
+      "exact": true
+    },
+    {
+      "id": "m42",
+      "expected": null,
+      "got": null,
+      "error": "rejected: no spending cap is stated in the mandate: the budget or per-payment maximum must use an amount the owner actually wrote; never invent one",
+      "first_try_valid": false,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m43",
+      "expected": null,
+      "got": null,
+      "error": "rejected: policy: Value error, approval_threshold_paise must be below per_txn_max_paise",
+      "first_try_valid": false,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m44",
+      "expected": null,
+      "got": null,
+      "error": "rejected: no spending cap is stated in the mandate: the budget or per-payment maximum must use an amount the owner actually wrote; never invent one",
+      "first_try_valid": false,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m45",
+      "expected": null,
+      "got": null,
+      "error": "rejected: policy: Value error, approval_threshold_paise must be below per_txn_max_paise",
+      "first_try_valid": false,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m46",
+      "expected": {
+        "budget": {
+          "amount_paise": 20000,
+          "period": "day"
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 20000,
+          "period": "day",
+          "categories": []
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 1,
+      "exact": true
+    },
+    {
+      "id": "m47",
+      "expected": {
+        "budget": {
+          "amount_paise": 50000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 20000
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 50000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 20000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m48",
+      "expected": {
+        "budget": {
+          "amount_paise": 40000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 15000
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 40000,
+          "period": "week",
+          "categories": [
+            "food"
+          ]
+        },
+        "approval_threshold_paise": 15000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [
+        "budget.categories",
+        "budget.period"
+      ],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m49",
+      "expected": {
+        "budget": {
+          "amount_paise": 60000,
+          "period": "week"
+        },
+        "time_windows": {
+          "deny": [
+            {
+              "from": "01:00",
+              "to": "05:00"
+            },
+            {
+              "from": "14:00",
+              "to": "15:00"
+            }
+          ]
+        }
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 60000,
+          "period": "week",
+          "categories": []
+        },
+        "approval_threshold_paise": null,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": [
+            {
+              "from": "01:00:00",
+              "to": "05:00:00",
+              "tz": null
+            },
+            {
+              "from": "14:00:00",
+              "to": "15:00:00",
+              "tz": null
+            }
+          ]
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 0,
+      "exact": true
+    },
+    {
+      "id": "m50",
+      "expected": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "day"
+        },
+        "approval_threshold_paise": 10000
+      },
+      "got": {
+        "budget": {
+          "amount_paise": 30000,
+          "period": "day",
+          "categories": []
+        },
+        "approval_threshold_paise": 10000,
+        "per_txn_max_paise": null,
+        "time_windows": {
+          "deny": []
+        },
+        "merchants": {
+          "allow_verified_only": false,
+          "deny_ids": []
+        },
+        "timezone": "Asia/Kolkata"
+      },
+      "error": null,
+      "first_try_valid": true,
+      "assumed_expected": [],
+      "assumed_got": [],
+      "not_enforced_min": 0,
+      "not_enforced_got": 1,
+      "exact": true
+    }
+  ]
+}

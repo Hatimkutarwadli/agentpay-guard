@@ -20,11 +20,13 @@ from app.api.admin_routes import router as admin_router
 from app.api.agent_routes import router as agent_router
 from app.api.dashboard_routes import public_router
 from app.api.dashboard_routes import router as dashboard_router
+from app.api.explain_routes import router as explain_router
 from app.api.webhook_routes import router as webhook_router
 from app.compiler.llm import LLM, GeminiLLM
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
 from app.devclock import OffsetClock
+from app.explainer.embed import Embedder, GeminiEmbedder
 from app.health import router as health_router
 from app.payments.executor import worker_loop
 from app.rails import build_rail, build_verifiers
@@ -39,6 +41,7 @@ def create_app(
     settings: Settings | None = None,
     clock: Callable[[], datetime] = _utc_now,
     llm: LLM | None = None,
+    embedder: Embedder | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     # Movable demo clock: only in dev, only when switched on, and only when no test clock was
@@ -76,13 +79,27 @@ def create_app(
         app.state.webhook_verifiers = build_verifiers(settings)
         # Policy Compiler's LLM: the one passed in (tests), else Gemini if a key is set, else
         # None (the compile endpoint then answers 503; everything else works without it).
+        # The Explainer (Phase 7) uses the same LLM plus an embedder, chosen the same way.
         llm_http = None
         app.state.llm = llm
-        if llm is None and settings.gemini_api_key:
+        app.state.embedder = embedder
+        if settings.gemini_api_key and (llm is None or embedder is None):
             llm_http = httpx.AsyncClient(timeout=settings.gemini_timeout_s)
-            app.state.llm = GeminiLLM(
-                llm_http, settings.gemini_api_key, settings.gemini_model, settings.gemini_base_url
-            )
+            if llm is None:
+                app.state.llm = GeminiLLM(
+                    llm_http,
+                    settings.gemini_api_key,
+                    settings.gemini_model,
+                    settings.gemini_base_url,
+                )
+            if embedder is None:
+                app.state.embedder = GeminiEmbedder(
+                    llm_http,
+                    settings.gemini_api_key,
+                    settings.gemini_embedding_model,
+                    settings.embedding_dim,
+                    settings.gemini_base_url,
+                )
         worker = None
         if settings.worker_enabled:
             worker = asyncio.create_task(
@@ -110,11 +127,12 @@ def create_app(
             await redis.aclose()
             await engine.dispose()
 
-    app = FastAPI(title="AgentPay Guard", version="0.6.0", lifespan=lifespan)
+    app = FastAPI(title="AgentPay Guard", version="0.7.0", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(agent_router)
     app.include_router(admin_router)
     app.include_router(dashboard_router)
+    app.include_router(explain_router)
     app.include_router(public_router)
     app.include_router(webhook_router)
     return app

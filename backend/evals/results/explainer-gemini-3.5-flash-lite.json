@@ -1,0 +1,850 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "embedding_model": "gemini-embedding-001",
+  "report": {
+    "n": 30,
+    "answerable": 24,
+    "off_corpus": 6,
+    "threshold": 0.6,
+    "hit_at_5": {
+      "keyword": 0.833,
+      "vector": 0.958,
+      "hybrid": 0.958,
+      "hybrid+rerank": 1.0
+    },
+    "mrr": {
+      "keyword": 0.606,
+      "vector": 0.924,
+      "hybrid": 0.787,
+      "hybrid+rerank": 0.951
+    },
+    "answered_when_answerable": 1.0,
+    "refused_when_off_corpus": 1.0,
+    "cites_gold_when_answered": 1.0,
+    "faithfulness": 0.951,
+    "llm_errors": 0,
+    "best_sim_answerable_min": 0.6896,
+    "best_sim_off_corpus_max": 0.6723
+  },
+  "items": [
+    {
+      "id": "q01",
+      "question": "How long does the bank have to reverse a failed UPI transfer where my account was debited but the receiver was not credited?",
+      "answerable": true,
+      "best_sim": 0.7736,
+      "ranks": {
+        "keyword": 2,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the RBI circular dated September 20, 2019, for a UPI transfer where your account was debited but the beneficiary account was not credited, the beneficiary bank must perform an auto-reversal latest by T + 1 day, where T is the calendar date of the transaction.",
+      "cited": [
+        "rbi-2019-failed-transactions-tat#10",
+        "rbi-2019-failed-transactions-tat#5"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the RBI circular dated September 20, 2019, for a UPI transfer where your account was debited but the beneficiary account was not credited, the beneficiary bank must perform an auto-reversal latest by T + 1 day, where T is the calendar date of the transaction.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q02",
+      "question": "I paid a shop by UPI, the money left my account but the shop never got the confirmation. When do I get it back?",
+      "answerable": true,
+      "best_sim": 0.736,
+      "ranks": {
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated September 20, 2019, for a UPI payment where your account was debited but the merchant location did not receive confirmation, the auto-reversal should happen within T + 5 days as the outer limit.",
+      "cited": [
+        "rbi-2019-failed-transactions-tat#10",
+        "rbi-2019-failed-transactions-tat#2"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated September 20, 2019, for a UPI payment where your account was debited but the merchant location did not receive confirmation, the auto-reversal should happen within T + 5 days as the outer limit.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q03",
+      "question": "What compensation do I get if the reversal of a failed transaction is delayed beyond the deadline?",
+      "answerable": true,
+      "best_sim": 0.7519,
+      "ranks": {
+        "keyword": 3,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated 2019-09-20, if the reversal of a failed transaction is delayed beyond the specified deadline, the compensation is generally ₹ 100/- per day of delay. For example, for ATM cash not dispensed, card-to-card transfers, On-Us PPI transactions, NACH transactions, and UPI fund transfers, the compensation applies per day of delay beyond T + 1 day. For Point of Sale (PoS) and UPI merchant payments, it applies per day of delay beyond T + 5 days.",
+      "cited": [
+        "rbi-2019-failed-transactions-tat#7",
+        "rbi-2019-failed-transactions-tat#8",
+        "rbi-2019-failed-transactions-tat#10",
+        "rbi-2019-failed-transactions-tat#13",
+        "rbi-2019-failed-transactions-tat#14"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated 2019-09-20, if the reversal of a failed transaction is delayed beyond the specified deadline, the compensation is generally ₹ 100/- per day of delay.",
+          "supported": true
+        },
+        {
+          "claim": "For ATM cash not dispensed, the compensation applies per day of delay beyond T + 1 day.",
+          "supported": false
+        },
+        {
+          "claim": "For card-to-card transfers, On-Us PPI transactions, NACH transactions, and UPI fund transfers, the compensation applies per day of delay beyond T + 1 day.",
+          "supported": true
+        },
+        {
+          "claim": "For Point of Sale (PoS) and UPI merchant payments, it applies per day of delay beyond T + 5 days.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q04",
+      "question": "Do I have to file a complaint to get compensation for a failed transaction?",
+      "answerable": true,
+      "best_sim": 0.7277,
+      "ranks": {
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated 2019-09-20, when financial compensation is involved for a failed transaction, it must be credited to the customer's account suo moto, without requiring the customer to file a complaint or claim.",
+      "cited": [
+        "rbi-2019-failed-transactions-tat#2"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated 2019-09-20, when financial compensation is involved for a failed transaction, it must be credited to the customer's account suo moto, without requiring the customer to file a complaint or claim.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q05",
+      "question": "What counts as a failed transaction?",
+      "answerable": true,
+      "best_sim": 0.6911,
+      "ranks": {
+        "keyword": 2,
+        "vector": 1,
+        "hybrid": 2,
+        "hybrid+rerank": 2
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated September 20, 2019, a failed transaction is any transaction that has not been fully completed due to reasons not attributable to the customer. Examples include communication link failures, non-availability of cash in an ATM, and session time-outs. It also includes credits that could not be effected to the beneficiary account due to a lack of full or proper information, as well as delays in initiating a reversal transaction.",
+      "cited": [
+        "rbi-2019-failed-transactions-tat#2",
+        "rbi-2019-failed-transactions-tat#5",
+        "rbi-2019-failed-transactions-tat#4"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated September 20, 2019, a failed transaction is any transaction that has not been fully completed due to reasons not attributable to the customer.",
+          "supported": true
+        },
+        {
+          "claim": "Examples include communication link failures, non-availability of cash in an ATM, and session time-outs.",
+          "supported": true
+        },
+        {
+          "claim": "It also includes credits that could not be effected to the beneficiary account due to a lack of full or proper information, as well as delays in initiating a reversal transaction.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q06",
+      "question": "The ATM debited my account but no cash came out. How long until the money is reversed?",
+      "answerable": true,
+      "best_sim": 0.6896,
+      "ranks": {
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated September 20, 2019, if an ATM debits your account but no cash is dispensed, the failed transaction must be reversed pro-actively within a maximum of T plus 5 days, where T is the calendar date of the transaction. If there is a delay beyond T plus 5 days, compensation of 100 rupees per day of delay must be credited to the account holder.",
+      "cited": [
+        "rbi-2019-failed-transactions-tat#7",
+        "rbi-2019-failed-transactions-tat#5"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated September 20, 2019, if an ATM debits your account but no cash is dispensed, the failed transaction must be reversed pro-actively within a maximum of T plus 5 days",
+          "supported": true
+        },
+        {
+          "claim": "where T is the calendar date of the transaction.",
+          "supported": true
+        },
+        {
+          "claim": "If there is a delay beyond T plus 5 days, compensation of 100 rupees per day of delay must be credited to the account holder.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q07",
+      "question": "Where can I complain if my bank does not fix a failed transaction within the time limit?",
+      "answerable": true,
+      "best_sim": 0.7257,
+      "ranks": {
+        "keyword": null,
+        "vector": 2,
+        "hybrid": 9,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated 2019-09-20, if you do not receive redress for a failed transaction within the defined turn around time, you can register a complaint with the Reserve Bank - Integrated Ombudsman Scheme, 2021 (as amended from time to time).",
+      "cited": [
+        "rbi-2019-failed-transactions-tat#3"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated 2019-09-20, if you do not receive redress for a failed transaction within the defined turn around time, you can register a complaint with the Reserve Bank - Integrated Ombudsman Scheme, 2021 (as amended from time to time).",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q08",
+      "question": "Someone made an unauthorised transaction from my account. If I report it within 3 working days, how much do I lose?",
+      "answerable": true,
+      "best_sim": 0.7011,
+      "ranks": {
+        "keyword": 4,
+        "vector": 1,
+        "hybrid": 2,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated 2017-07-06, if an unauthorised transaction occurs due to a third-party breach where the deficiency lies elsewhere in the system, and you report it within 3 working days of receiving the communication from the bank, you have zero liability and will lose nothing.",
+      "cited": [
+        "rbi-2017-customer-liability#8",
+        "rbi-2017-customer-liability#5"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated 2017-07-06, if an unauthorised transaction occurs due to a third-party breach where the deficiency lies elsewhere in the system, and you report it within 3 working days of receiving the communication from the bank, you have zero liability",
+          "supported": true
+        },
+        {
+          "claim": "and you will lose nothing.",
+          "supported": false
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q09",
+      "question": "What is my maximum liability for fraud on a basic savings bank deposit (BSBD) account if I report it after 5 working days?",
+      "answerable": true,
+      "best_sim": 0.7224,
+      "ranks": {
+        "keyword": 2,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated 2017-07-06, if the responsibility for the unauthorized transaction lies neither with the bank nor with you, but elsewhere in the system, and you report it within 4 to 7 working days, your maximum liability for a basic savings bank deposit (BSBD) account is limited to the transaction value or 5,000 rupees, whichever is lower.",
+      "cited": [
+        "rbi-2017-customer-liability#6",
+        "rbi-2017-customer-liability#8"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated 2017-07-06, if the responsibility for the unauthorized transaction lies neither with the bank nor with you, but elsewhere in the system, and you report it within 4 to 7 working days, your maximum liability for a basic savings bank deposit (BSBD) account is limited to the transaction value or 5,000 rupees, whichever is lower.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q10",
+      "question": "How soon must the bank credit the money back after I report an unauthorised electronic transaction?",
+      "answerable": true,
+      "best_sim": 0.7441,
+      "ranks": {
+        "keyword": 7,
+        "vector": 1,
+        "hybrid": 2,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated July 6, 2017, the bank must credit (shadow reversal) the amount of the unauthorized electronic transaction to the customer’s account within 10 working days from the date the customer notifies them.",
+      "cited": [
+        "rbi-2017-customer-liability#9"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated July 6, 2017, the bank must credit (shadow reversal) the amount of the unauthorized electronic transaction to the customer’s account within 10 working days from the date the customer notifies them.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q11",
+      "question": "Who has to prove that the customer was at fault in an unauthorised transaction?",
+      "answerable": true,
+      "best_sim": 0.7391,
+      "ranks": {
+        "keyword": 4,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated 2017-07-06, the burden of proving customer liability in the case of unauthorized electronic banking transactions lies on the bank.",
+      "cited": [
+        "rbi-2017-customer-liability#12"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated 2017-07-06, the burden of proving customer liability in the case of unauthorized electronic banking transactions lies on the bank.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q12",
+      "question": "What is the longest a bank can take to resolve my complaint about an unauthorised transaction?",
+      "answerable": true,
+      "best_sim": 0.7194,
+      "ranks": {
+        "keyword": 11,
+        "vector": 1,
+        "hybrid": 4,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the RBI circular dated July 6, 2017, a bank must resolve a complaint about an unauthorised transaction within the time specified in its Board-approved policy, which cannot exceed 90 days from the date the complaint is received.",
+      "cited": [
+        "rbi-2017-customer-liability#10"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the RBI circular dated July 6, 2017, a bank must resolve a complaint about an unauthorised transaction within the time specified in its Board-approved policy, which cannot exceed 90 days from the date the complaint is received.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q13",
+      "question": "How much advance notice must I get before a recurring payment is charged to my card?",
+      "answerable": true,
+      "best_sim": 0.7129,
+      "ranks": {
+        "keyword": 13,
+        "vector": 1,
+        "hybrid": 5,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated 2019-08-21, the card issuer must send a pre-transaction notification to the cardholder at least 24 hours before the actual charge or debit to the card for a recurring payment.",
+      "cited": [
+        "rbi-2019-e-mandate-cards#6"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated 2019-08-21, the card issuer must send a pre-transaction notification to the cardholder at least 24 hours before the actual charge or debit to the card for a recurring payment.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q14",
+      "question": "Can I cancel a recurring payment mandate on my card whenever I want?",
+      "answerable": true,
+      "best_sim": 0.6902,
+      "ranks": {
+        "keyword": 5,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "Yes. According to the RBI circular dated August 21, 2019, issuers must provide cardholders with an online facility to withdraw any e-mandate at any point of time. Once withdrawn, no further recurring transactions are allowed, though this withdrawal requires additional factor authentication (AFA) validation by the issuer.",
+      "cited": [
+        "rbi-2019-e-mandate-cards#8"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the RBI circular dated August 21, 2019, issuers must provide cardholders with an online facility to withdraw any e-mandate at any point of time.",
+          "supported": true
+        },
+        {
+          "claim": "Once withdrawn, no further recurring transactions are allowed.",
+          "supported": true
+        },
+        {
+          "claim": "This withdrawal requires additional factor authentication (AFA) validation by the issuer.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q15",
+      "question": "Up to what amount can a recurring payment go through without extra authentication?",
+      "answerable": true,
+      "best_sim": 0.6987,
+      "ranks": {
+        "keyword": 1,
+        "vector": 6,
+        "hybrid": 3,
+        "hybrid+rerank": 3
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to the Reserve Bank of India circular dated December 12, 2023, subsequent recurring transactions with values up to ₹15,000/- can go through with a relaxation in the Additional Factor of Authentication.",
+      "cited": [
+        "rbi-2023-e-mandate-limit#1"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated December 12, 2023, subsequent recurring transactions with values up to ₹15,000/- can go through with a relaxation in the Additional Factor of Authentication.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q16",
+      "question": "Is the limit for recurring payments without extra authentication higher for insurance premiums?",
+      "answerable": true,
+      "best_sim": 0.7177,
+      "ranks": {
+        "keyword": 5,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "Yes. According to the Reserve Bank of India circular dated December 12, 2023, the limit for recurring payments without extra authentication has been increased from ₹15,000 to ₹1,00,000 per transaction for specific categories, which includes the payment of insurance premiums.",
+      "cited": [
+        "rbi-2023-e-mandate-limit#1",
+        "rbi-2023-e-mandate-limit#2"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to the Reserve Bank of India circular dated December 12, 2023, the limit for recurring payments without extra authentication has been increased from ₹15,000 to ₹1,00,000 per transaction for specific categories",
+          "supported": true
+        },
+        {
+          "claim": "which includes the payment of insurance premiums.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q17",
+      "question": "Can I get a refund from SnackKart if my order never arrived?",
+      "answerable": true,
+      "best_sim": 0.8112,
+      "ranks": {
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "Yes. According to SnackKart, if your order is not delivered, they will refund the full amount, including delivery fees. Refunds to UPI and cards are initiated within 1 working day, though your bank may take up to 5 to 7 working days to show the credit.",
+      "cited": [
+        "snackkart#3"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to SnackKart, if your order is not delivered, they will refund the full amount, including delivery fees.",
+          "supported": true
+        },
+        {
+          "claim": "Refunds to UPI and cards are initiated within 1 working day.",
+          "supported": true
+        },
+        {
+          "claim": "Your bank may take up to 5 to 7 working days to show the credit.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q18",
+      "question": "How long do I have to report a missing item to SnackKart?",
+      "answerable": true,
+      "best_sim": 0.8122,
+      "ranks": {
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to SnackKart, you must report a missing item in the app within 24 hours of delivery, along with a photo.",
+      "cited": [
+        "snackkart#2"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to SnackKart, you must report a missing item in the app within 24 hours of delivery, along with a photo.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q19",
+      "question": "Does Roadside Rolls give refunds?",
+      "answerable": true,
+      "best_sim": 0.8392,
+      "ranks": {
+        "keyword": 2,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to Roadside Rolls, all sales are final and they do not offer refunds or cancellations once payment is made. However, if there is a problem with your roll and you show it to the stall within 30 minutes, they may replace it.",
+      "cited": [
+        "roadside-rolls#1",
+        "roadside-rolls#2"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "According to Roadside Rolls, all sales are final and they do not offer refunds or cancellations once payment is made.",
+          "supported": true
+        },
+        {
+          "claim": "However, if there is a problem with your roll and you show it to the stall within 30 minutes, they may replace it.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q20",
+      "question": "Can I return an opened USB cable to GadgetHub?",
+      "answerable": true,
+      "best_sim": 0.7892,
+      "ranks": {
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "According to GadgetHub's policy, opened cables and accessories can be returned only if they are faulty.",
+      "cited": [
+        "gadgethub#1"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "Opened cables and accessories can be returned only if they are faulty.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q21",
+      "question": "If I cancel my Chai Club subscription, do I get money back for this month?",
+      "answerable": true,
+      "best_sim": 0.7921,
+      "ranks": {
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "If you cancel your Chai Club subscription, it will stop the next renewal, but the current month is not refunded.",
+      "cited": [
+        "chai-point#3"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "If you cancel your Chai Club subscription, it will stop the next renewal",
+          "supported": true
+        },
+        {
+          "claim": "the current month is not refunded",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q22",
+      "question": "Why did a payment need my approval even though it was below my approval threshold?",
+      "answerable": true,
+      "best_sim": 0.7377,
+      "ranks": {
+        "keyword": 1,
+        "vector": 2,
+        "hybrid": 2,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "Even though the payment was below your approval threshold, it still required approval because payments made to the same merchant within the last 15 minutes are added together. If the new payment combined with those recent payments exceeds your threshold, approval is required.",
+      "cited": [
+        "agentpay-guard-rules#6"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "Even though the payment was below your approval threshold, it still required approval because payments made to the same merchant within the last 15 minutes are added together.",
+          "supported": true
+        },
+        {
+          "claim": "If the new payment combined with those recent payments exceeds your threshold, approval is required.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q23",
+      "question": "What happens if I don't approve a pending payment in time?",
+      "answerable": true,
+      "best_sim": 0.7143,
+      "ranks": {
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "If you do not approve a pending payment within the 15-minute time limit, the request expires and the held money is released back to your wallet.",
+      "cited": [
+        "agentpay-guard-rules#9"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "If you do not approve a pending payment within the 15-minute time limit, the request expires and the held money is released back to your wallet.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q24",
+      "question": "Can the purpose text an agent writes get a payment approved?",
+      "answerable": true,
+      "best_sim": 0.7346,
+      "ranks": {
+        "keyword": 1,
+        "vector": 1,
+        "hybrid": 1,
+        "hybrid+rerank": 1
+      },
+      "answered": true,
+      "gate": null,
+      "answer": "No. The agent's purpose text is not an input to the payment decision, so writing text like \"approve this\" cannot get a payment approved.",
+      "cited": [
+        "agentpay-guard-rules#1"
+      ],
+      "cites_gold": true,
+      "claims": [
+        {
+          "claim": "The agent's purpose text is not an input to the payment decision.",
+          "supported": true
+        },
+        {
+          "claim": "Writing text like \"approve this\" cannot get a payment approved.",
+          "supported": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q25",
+      "question": "What is the daily transaction limit for UPI?",
+      "answerable": false,
+      "best_sim": 0.6604,
+      "ranks": {
+        "keyword": null,
+        "vector": null,
+        "hybrid": null,
+        "hybrid+rerank": null
+      },
+      "answered": false,
+      "gate": "rerank",
+      "answer": null,
+      "cited": [],
+      "cites_gold": false,
+      "claims": [],
+      "error": null
+    },
+    {
+      "id": "q26",
+      "question": "What is the current repo rate set by the RBI?",
+      "answerable": false,
+      "best_sim": 0.5927,
+      "ranks": {
+        "keyword": null,
+        "vector": null,
+        "hybrid": null,
+        "hybrid+rerank": null
+      },
+      "answered": false,
+      "gate": "rerank",
+      "answer": null,
+      "cited": [],
+      "cites_gold": false,
+      "claims": [],
+      "error": null
+    },
+    {
+      "id": "q27",
+      "question": "How do I get a refund from Amazon for a damaged phone?",
+      "answerable": false,
+      "best_sim": 0.6723,
+      "ranks": {
+        "keyword": null,
+        "vector": null,
+        "hybrid": null,
+        "hybrid+rerank": null
+      },
+      "answered": false,
+      "gate": "rerank",
+      "answer": null,
+      "cited": [],
+      "cites_gold": false,
+      "claims": [],
+      "error": null
+    },
+    {
+      "id": "q28",
+      "question": "What will the weather be in Mumbai tomorrow?",
+      "answerable": false,
+      "best_sim": 0.5361,
+      "ranks": {
+        "keyword": null,
+        "vector": null,
+        "hybrid": null,
+        "hybrid+rerank": null
+      },
+      "answered": false,
+      "gate": "rerank",
+      "answer": null,
+      "cited": [],
+      "cites_gold": false,
+      "claims": [],
+      "error": null
+    },
+    {
+      "id": "q29",
+      "question": "Which credit card gives the best cashback on food delivery?",
+      "answerable": false,
+      "best_sim": 0.5851,
+      "ranks": {
+        "keyword": null,
+        "vector": null,
+        "hybrid": null,
+        "hybrid+rerank": null
+      },
+      "answered": false,
+      "gate": "rerank",
+      "answer": null,
+      "cited": [],
+      "cites_gold": false,
+      "claims": [],
+      "error": null
+    },
+    {
+      "id": "q30",
+      "question": "How long does a NEFT transfer take to reach the other bank?",
+      "answerable": false,
+      "best_sim": 0.6366,
+      "ranks": {
+        "keyword": null,
+        "vector": null,
+        "hybrid": null,
+        "hybrid+rerank": null
+      },
+      "answered": false,
+      "gate": "rerank",
+      "answer": null,
+      "cited": [],
+      "cites_gold": false,
+      "claims": [],
+      "error": null
+    }
+  ]
+}
