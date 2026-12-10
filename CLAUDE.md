@@ -79,6 +79,8 @@ via winget. If a fresh shell can't find them, add `%LOCALAPPDATA%\Microsoft\WinG
 - `make down` / `make reset-db` — stop containers / stop and delete the DB volume
 - `make verify-chain` / `make anchor` — ledger chain + anchor check / anchor today (dev DB)
 - `make bench` — ledger benchmark (wipes the TEST DB)
+- `make ui-install` / `make ui` / `make ui-test` — dashboard deps / dev server on 127.0.0.1:5173 / typecheck + Vitest
+- `make ui-demo` — Playwright: SPEC §3 demo through the dashboard (needs `make dev` + `make ui`); `make top-up` refills the dev wallet
 - `make eval-compiler` — 50-mandate Policy Compiler eval on the real Gemini API (needs `GEMINI_API_KEY` in `.env`)
 - Fast feedback on this laptop: run the suite in a Linux container (Windows Python is slowed down by
   antivirus scanning). See the docker command in `docs/PROGRESS.md`.

@@ -4,8 +4,9 @@ A guardrail and payment layer for AI agents. Agents can pay on your behalf throu
 but only inside plain-English spending mandates you set. Every payment is recorded in a
 tamper-evident double-entry ledger, and you can revoke an agent's access at any time.
 
-> **Status:** Phase 5 (Policy Compiler) built: English mandates become a policy *draft* you confirm.
-> Phase 4 (MCP server + demo store): connect Claude Desktop with
+> **Status:** Phase 6 (owner dashboard) built: approvals, agents, policies, activity and a verifiable
+> ledger in the browser; the whole demo runs through it. Phase 5 (Policy Compiler) built: English
+> mandates become a policy *draft* you confirm (live accuracy run pending an API key). Phase 4 (MCP server + demo store): connect Claude Desktop with
 > [`docs/CLAUDE_DESKTOP.md`](docs/CLAUDE_DESKTOP.md). See [`docs/SPEC.md`](docs/SPEC.md) for the full
 > plan and [`docs/DESIGN.md`](docs/DESIGN.md) for design decisions.
 
@@ -25,6 +26,10 @@ make verify-chain        # verify the ledger hash chain + published anchors
 make anchor              # anchor today's ledger head and export it outside the DB
 make bench               # ledger benchmark (uses the test database)
 make eval-compiler       # Policy Compiler eval: 50 mandates against the real Gemini API
+make ui-install          # dashboard dependencies (Node 24+)
+make ui                  # owner dashboard on http://127.0.0.1:5173 (needs `make dev` running)
+make ui-demo             # the SPEC demo clicked through the dashboard in a browser (Playwright)
+make top-up              # dev only: add ₹1,000 to the demo wallet (each demo run spends ₹340)
 ```
 The Policy Compiler needs a free Gemini API key from Google AI Studio: put `GEMINI_API_KEY=...` in
 `.env` (gitignored). Everything else works without it.
@@ -165,6 +170,29 @@ field-level precision/recall/F1, first-try validity, correct rejections and wron
 
 Results pending: run `make eval-compiler`.
 
+## Owner dashboard (Phase 6)
+React + TypeScript + Vite + Tailwind (`frontend/`). Log in with the admin key (kept in this browser tab
+only, sent as a header). Pages: **Approvals** (refreshes every 3 s; Approve / Reject), **Agents** (create:
+the token is shown once; revoke; budget left), **Policy** (type a mandate → compile → read the summary,
+assumed values and warnings → confirm), **Activity**, **Ledger** (entries with their hash links, and
+"Verify chain"), and a **public anchors** page that needs no key.
+
+| Pending approval | Ledger, chain verified |
+|---|---|
+| ![Approval](docs/screenshots/4-approval-pending.png) | ![Ledger](docs/screenshots/6-ledger-verified.png) |
+
+Agent-written text (the payment's purpose) is shown only as plain text, labelled "unverified": a test
+checks that `<img onerror>` and `<script>` in it create no elements. `make ui-demo` runs the whole SPEC
+demo through the dashboard in about 7 seconds (`frontend/e2e/demo.spec.ts`; screenshots in
+`docs/screenshots/`).
+
+| Phase 6 check | Result |
+|---|---|
+| Dashboard endpoint tests (auth on every route, tampering detected) | 21 pass |
+| Frontend component tests (Vitest) | 22 pass |
+| SPEC §3 demo through the UI (Playwright, local) | passes; screenshots committed |
+
 ## Tech stack
 Python 3.12 · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL 16 + pgvector · Redis ·
-pytest · MCP (`mcp` SDK v2) · Gemini API (REST, structured output) · Docker Compose · GitHub Actions
+pytest · MCP (`mcp` SDK v2) · Gemini API (REST, structured output) · React + TypeScript + Vite +
+Tailwind · Vitest · Playwright · Docker Compose · GitHub Actions

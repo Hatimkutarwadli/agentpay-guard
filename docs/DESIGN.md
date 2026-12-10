@@ -953,3 +953,89 @@ Known limits, written down rather than changed:
   if the LLM picks exactly that number.
 - **No rate limit on the compile endpoint.** It's admin-only; each call costs at most 2 LLM requests.
 - **Interview Q:** "Your checks confirm every value is in the text. What if the LLM just leaves a rule out?"
+
+---
+
+## Phase 6 — Dashboard
+Decided by Hatim 2026-12-10 ("go"): (A) admin key typed in, kept in sessionStorage; (B) Vite dev proxy,
+one origin; (C) React + TypeScript + Vite + Tailwind, no state library or UI kit; (D) new read endpoints;
+(E) five pages + a public anchors page; (F) backend tests, component tests, a Playwright demo run locally.
+Built by two sessions at once: the backend endpoints here and the React app in a fork, against an API
+contract written down first (both sides coded to the same JSON shapes).
+
+### D6.1 The admin key lives in sessionStorage and is sent as a header
+- **Decision:** the owner types the admin key once; it is kept in `sessionStorage` (gone when the tab
+  closes) and sent as `X-Admin-Key` on every call. Never in `localStorage`, never in a URL. A 401/403 clears
+  it and returns to the login screen.
+- **Alternatives:** a real login (user table with passwords, sessions, cookies); `localStorage`; a cookie.
+- **Why:** the owner API already used one admin key (D2.x); a login system is a project of its own and not
+  what this phase is about. `sessionStorage` limits how long a key sits in the browser. A header (not a
+  cookie) means a malicious page can't make the browser send it automatically, so there is no CSRF.
+  The cost: any script running on the page could read it, which is why no untrusted text is ever rendered
+  as HTML (D6.4). **Known limit:** one shared key, no per-owner accounts or audit of who approved.
+- **Proof:** `App.test.tsx` (login stores the key only in sessionStorage, a wrong key isn't kept, 401 logs out).
+- **Interview Q:** "Where does your dashboard keep the admin credential, and what are the risks?"
+
+### D6.2 One origin in development: the Vite dev server forwards API calls
+- **Decision:** `vite.config.ts` proxies `/admin`, `/v1`, `/public`, `/health` to `127.0.0.1:8000`, and binds
+  the dev server to `127.0.0.1` (on this laptop `localhost` resolved to IPv6 only and the browser couldn't
+  connect, the same issue as Docker in D3.x).
+- **Alternatives:** enable CORS on the API for `localhost:5173`.
+- **Why:** with one origin the API needs no CORS at all, so there is no allow-list to get wrong. In deployment
+  (Phase 9) the built files are served from the same origin as the API, so the browser sees the same thing.
+- **Interview Q:** "How does your frontend talk to the backend without CORS?"
+
+### D6.3 Separate dashboard endpoints; the owner sees what the agent sees
+- **Decision:** `app/api/dashboard_routes.py`: users, agents (prefix only, never the token or its hash),
+  per-agent limits (the same function as the agent's `/v1/limits`), policies with the summary built by the
+  Phase 5 code, payment requests, ledger pages with postings, `POST /admin/ledger/verify` (time taken
+  included), `GET /admin/clock`, and the public `GET /public/anchors`.
+- **Why:** reusing the same functions means the owner and the agent can't see different numbers
+  (`test_owner_sees_the_same_limits_as_the_agent`). Verify is a POST because it reads the whole ledger: an
+  action, not a cacheable read. Listing payments first expires overdue approvals (like the approvals list),
+  so a dead request never shows as "pending" (review fix, D6.7).
+- **Proof:** `tests/test_dashboard_api.py` (21 tests, including auth on every route and tampering detected).
+
+### D6.4 Untrusted text is only ever React text
+- **Decision:** the agent's `purpose` reaches the dashboard as `purpose_untrusted`, labelled "Agent's note
+  (unverified)", rendered as plain React text. No `dangerouslySetInnerHTML`/`innerHTML` anywhere, no URLs
+  built from data.
+- **Why:** CLAUDE.md rule 5. React escapes text by default, so `<img src=x onerror=...>` shows as characters.
+  This is also what keeps the admin key in sessionStorage safe (D6.1).
+- **Proof:** `Approvals.test.tsx` "agent-written text is shown as literal text, never as HTML" (no `img` or
+  `script` element is created).
+
+### D6.5 The public anchor page
+- **Decision:** `GET /public/anchors` needs no key and returns only date, sequence number, root hash and time.
+- **Why:** anchors only help if people outside the database can keep copies (D1.x). They reveal nothing
+  about amounts, names or accounts. **Proof:** `test_public_anchors_need_no_key_and_show_only_hashes`.
+
+### D6.6 Countdowns use the app's clock, not the browser's
+- **Finding:** the first demo screenshot showed "10407:59 left" on an approval. The demo clock was a week
+  ahead, and the browser counted down from its own time to an expiry stamped on the app's clock.
+- **Decision:** `GET /admin/clock` returns the app's `now`; the dashboard keeps the difference (skew) and
+  counts down on the app's clock. The demo-clock widget uses it too, and hides itself when there is no
+  demo clock. **Proof:** `Approvals.test.tsx` "the expiry countdown uses the app's clock".
+- **Interview Q:** "Your server and the browser disagree about the time. Whose clock wins?"
+
+### D6.7 Fixes from the independent Phase 6 review
+No high-severity bug. Fixed, each with a test or check:
+- **A stale answer could show (and confirm) the wrong agent's policy.** Switching agents while a slow request
+  was in flight let the old answer land last. `useLoad` now numbers each load and only the newest may update
+  the screen. `hooks.test.tsx` fails with the fix removed and passes with it.
+- **An agent token in a committed screenshot.** The demo now masks the token box when it takes the
+  screenshot (`mask:`); all screenshots were regenerated.
+- **Double-click on Approve** sent two POSTs (the second a confusing 409): a ref guards it now.
+- **Expired approvals shown as pending** on Activity: listing now expires them first.
+- Written down, not changed: the dashboard lists do a few queries per row (bounded by `limit`); the demo
+  spends ₹340 per run, so `make top-up` (dev only) adds ₹1,000 when the dev wallet runs low.
+
+### D6.8 The SPEC §3 demo as a Playwright script
+- **Decision:** `frontend/e2e/demo.spec.ts` clicks through the owner's side in a real browser (log in,
+  create agent, compile or enter the mandate, confirm, approve, verify the chain, revoke, public anchors).
+  The agent's payments are plain HTTP calls with its token, exactly what the MCP server sends.
+  Run locally with `make dev`, `make ui`, then `make ui-demo`; not in CI (it needs a browser download and
+  the running stack). Screenshots go to `docs/screenshots/`.
+- **Why:** "done when the demo runs through the UI" should be something anyone can re-run, not a claim.
+  Without a Gemini key the script enters the same policy as JSON and confirms it in the UI, and says so.
+- **Interview Q:** "How do you know your demo works?"

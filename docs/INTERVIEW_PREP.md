@@ -436,3 +436,56 @@ directly with httpx: it's one request, easy to fake in tests, and I'm not tied t
 - **Result:** removing any one rule from the demo mandate now produces a warning
   (`test_a_dropped_rule_is_pointed_out`), and the 44 correct eval answers produce zero warnings. Lesson:
   checking "is everything here correct?" is not the same as "is anything missing?".
+
+---
+
+## Phase 6: Dashboard
+
+### Q1. "Where does the dashboard keep the admin key, and is that safe?" (likely question)
+The owner types it once. It stays in `sessionStorage`, which is cleared when the tab closes, and is sent
+as a header on each request, never in a URL. Because it's a header and not a cookie, another website
+can't make the browser send it (no CSRF). The risk is a script on the page reading it, so the
+dashboard never renders outside text as HTML. A real product would have owner logins; that's a known
+limit I wrote down.
+
+### Q2. "An agent writes `<script>` in the payment purpose. What happens on the dashboard?" (likely question)
+It shows up as those exact characters, labelled "Agent's note (unverified)". React puts text into the
+page as text, not HTML, and the code never uses `dangerouslySetInnerHTML`. A test puts an
+`<img onerror>` and a `<script>` in the note and checks that no image or script element is created.
+The same text also never reaches the policy engine or a prompt.
+
+### Q3. "How does the frontend reach the API without CORS?" (why)
+In development the Vite server forwards `/admin`, `/v1` and `/public` to the API, so the browser only
+ever talks to one origin. In deployment the built files are served from the same origin as the API.
+With one origin there is no CORS allow-list at all, so there's nothing to misconfigure.
+
+### Q4. "How do you know the demo works, not just the tests?" (likely question)
+There's a Playwright script that does the whole SPEC demo in a real browser: log in, create an agent,
+set the policy, a ₹120 payment that's paid, a ₹120 at 1 am that's blocked, a ₹220 that I approve,
+verify the ledger chain, revoke the agent. It takes about 7 seconds and saves screenshots. The agent's
+payments are the same HTTP calls the MCP server makes for Claude Desktop.
+
+### Q5. "Why did you build a second set of endpoints for the dashboard?" (why)
+The agent API only shows an agent its own data; the owner needs everything: all agents, all payments,
+the ledger. The new endpoints reuse the same functions where they overlap. For example, the owner's
+"remaining budget" calls the same code as the agent's, and a test checks the two answers are equal.
+
+### STAR 1. A screenshot showed "10407 minutes left" (real, Phase 6)
+- **Situation:** the first run of the browser demo passed, but its screenshot of a pending approval said
+  "10407:59 left" for an approval that lasts 15 minutes.
+- **Task:** find out why the test passed but the screen was wrong.
+- **Action:** the demo clock was a week ahead, so the expiry was stamped on the app's clock, but the
+  browser counted down from its own clock. I added `GET /admin/clock`; the dashboard keeps the difference
+  between the two clocks and counts down on the app's time.
+- **Result:** the next screenshot showed "14:59 left", and a component test now fakes a week-ahead server
+  clock and checks the countdown. Lesson: look at what the user sees, not only at green tests.
+
+### STAR 2. A slow answer could make the owner confirm the wrong agent's policy (real, Phase 6)
+- **Situation:** an independent reviewer pointed out a race in my data-loading hook. If you switch from
+  agent A to agent B while A's request is still loading, A's answer can arrive last and be shown under B.
+- **Task:** fix it and prove the fix matters, because clicking "Confirm" there would activate a policy
+  for the wrong agent.
+- **Action:** every load now gets a number, and only the newest one may update the screen. I wrote a test
+  that answers B first and A second, then removed the fix to check that the test really fails.
+- **Result:** with the fix removed the test fails, with it the test passes
+  (`hooks.test.tsx`). Lesson: in UIs, "which answer arrived last" is not "which question was asked last".

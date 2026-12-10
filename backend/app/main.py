@@ -18,6 +18,8 @@ from redis.asyncio import Redis
 import app.models  # noqa: F401  (register every table before anything queries)
 from app.api.admin_routes import router as admin_router
 from app.api.agent_routes import router as agent_router
+from app.api.dashboard_routes import public_router
+from app.api.dashboard_routes import router as dashboard_router
 from app.api.webhook_routes import router as webhook_router
 from app.compiler.llm import LLM, GeminiLLM
 from app.config import Settings
@@ -108,10 +110,12 @@ def create_app(
             await redis.aclose()
             await engine.dispose()
 
-    app = FastAPI(title="AgentPay Guard", version="0.5.0", lifespan=lifespan)
+    app = FastAPI(title="AgentPay Guard", version="0.6.0", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(agent_router)
     app.include_router(admin_router)
+    app.include_router(dashboard_router)
+    app.include_router(public_router)
     app.include_router(webhook_router)
     return app
 

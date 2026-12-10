@@ -3,13 +3,13 @@
 _Last updated: 2026-12-10_
 
 ## Current phase
-**Phase 4: MCP server + demo store. DONE in code** (2026-12-10; committed and pushed on `main`;
-CI green for Phases 3 and 4, confirmed by Hatim 2026-12-10).
-One acceptance item needs Hatim: run the 3 demo scenarios from **Claude Desktop** using
-`docs/CLAUDE_DESKTOP.md` (everything up to that is verified, including the real server over stdio).
-**Phase 5 (Policy Compiler): IN PROGRESS** (Hatim said "go" to A–F, 2026-12-10). Code + tests done,
-reviewed (D5.9), full suite **421 passed**, committed. **Blocked on Hatim:** `GEMINI_API_KEY` in `.env`, then `make eval-compiler`
-to get the README accuracy numbers (the "done when" item) and to confirm the model name.
+**Phase 6 (Dashboard): DONE** (2026-12-10; committed and pushed). The SPEC §3 demo runs through the UI
+(Playwright, `make ui-demo`). CI result to be confirmed by Hatim (CI now has a frontend job).
+**Phase 4 (MCP server + demo store): DONE in code**, CI green (confirmed 2026-12-10). One item needs
+Hatim: run the 3 demo scenarios from **Claude Desktop** using `docs/CLAUDE_DESKTOP.md`.
+**Phase 5 (Policy Compiler): code DONE, one item open:** the live eval needs `GEMINI_API_KEY` in `.env`,
+then `make eval-compiler` → README numbers (and confirm the model name).
+**Next:** Phase 7 (RAG Explainer). Note: it also needs the Gemini key (embeddings + answers).
 
 Repo: https://github.com/Hatimkutarwadli/agentpay-guard (private, remote `origin`, branch `main`).
 Phases 0–2 done, CI green (Phase 2 confirmed by Hatim 2026-12-07).
@@ -145,7 +145,7 @@ Needs: `GEMINI_API_KEY` in `.env` (AI Studio, free tier). Model name in config, 
       Before the eval, make ONE live call to check the model name and that Gemini accepts
       OUTPUT_SCHEMA (additionalProperties/pattern/minimum); if it returns 400, simplify the schema.
 
-## Phase 6 plan (proposed 2026-12-10, while the Phase 5 eval waits for the key; waiting for "go")
+## Phase 6 plan (accepted 2026-12-10, "go")
 Open decisions for Hatim:
 - (A) Auth: the owner types the admin key into the dashboard; kept in sessionStorage (gone when the
   tab closes). Real owner login is out of scope (written down as a known limit).
@@ -160,6 +160,23 @@ Open decisions for Hatim:
 - (F) Tests: pytest for new endpoints; Vitest + Testing Library for components (untrusted text shown as
   text, never as HTML); a Playwright script that runs the SPEC §3 demo through the UI (local only, not CI);
   CI gets a frontend job (typecheck, tests, build).
+
+## What Phase 6 added
+- `backend/app/api/dashboard_routes.py`: /admin/users, /admin/agents, /admin/agents/{id}/limits,
+  /admin/policies, /admin/payment-requests, /admin/ledger, POST /admin/ledger/verify, /admin/clock,
+  public /public/anchors. `app/seed.py --top-up` (`make top-up`, dev only).
+- `frontend/`: React + TS + Vite + Tailwind dashboard (Approvals, Agents, Policy, Activity, Ledger,
+  public Anchors), Vitest tests, `e2e/demo.spec.ts` (Playwright, local only), screenshots in
+  `docs/screenshots/`. CI: new `frontend` job (npm ci, typecheck, test, build) on Node 24.
+- Design: DESIGN.md D6.1–D6.8 (D6.7 review fixes).
+
+## Phase 6 acceptance status (all checked by running)
+- [x] Full SPEC §3 demo through the UI: `make ui-demo` passed 3 runs (≈7 s each), screenshots committed
+      (agent token masked). Without a Gemini key the policy is entered as JSON and confirmed in the UI.
+- [x] Backend: **444 passed** in the Linux container (21 new dashboard tests). Lint clean.
+- [x] Frontend: 22 Vitest tests, typecheck and build pass.
+- How to run the dashboard: `make dev` (terminal 1), `make ui` (terminal 2), open http://127.0.0.1:5173,
+  admin key `dev-admin-key-change-me`. Each demo run spends ₹340 of the dev wallet: `make top-up`.
 
 ## Notes for Phase 5 (Policy Compiler)
 - The compiler must produce the same `Policy` model the engine already uses (`app/policy/model.py`), as a
@@ -197,6 +214,7 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
 - Commit history was rewritten on 2026-12-07 to remove Claude co-author trailers (force-pushed).
   Any other clone must `git fetch && git reset --hard origin/main`.
 - Run the Claude Desktop demo (`docs/CLAUDE_DESKTOP.md`) and answer the demo-numbers question above.
+- Confirm CI is green for the Phase 6 commit (it adds a frontend job).
 - Phase 5: add `GEMINI_API_KEY=...` to `.env` (repo root; never paste it in chat), then tell Claude.
 - Phase 5: spot-check the 10 eval answers listed above (`backend/evals/mandates.jsonl`).
 - Optional: antivirus exclusions; `winget install GitHub.cli` + `gh auth login` so Claude can watch CI.

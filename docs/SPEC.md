@@ -218,6 +218,17 @@ Decided 2026-12-10 (details in DESIGN.md D5.x):
 React app: pending approvals (approve/reject), active policies, remaining budget, agents
 (revoke), ledger view with chain-verification status, and a public anchor page.
 **Done when:** the full demo from §3 runs through the UI.
+Decided 2026-12-10 (details in DESIGN.md D6.x):
+- **(A)** The owner types the admin key; it's kept in sessionStorage and sent as a header. Real owner
+  logins are out of scope (known limit).
+- **(B)** In development the Vite server forwards API calls, so there is one origin and no CORS.
+- **(C)** React + TypeScript + Vite + Tailwind; no state library or UI kit.
+- **(D)** New owner endpoints (`/admin/users`, `/admin/agents`, `/admin/agents/{id}/limits`,
+  `/admin/policies`, `/admin/payment-requests`, `/admin/ledger`, `/admin/ledger/verify`,
+  `/admin/clock`) and the public `/public/anchors`.
+- **(E)** Pages: Approvals, Agents, Policy, Activity, Ledger, public anchors.
+- **(F)** Backend tests, Vitest component tests, and a Playwright script that runs the §3 demo
+  through the UI (local only).
 
 ### Phase 7 — RAG Explainer (1 day)
 Ingest NPCI/RBI public documents and merchant refund policies, chunked with metadata, using
