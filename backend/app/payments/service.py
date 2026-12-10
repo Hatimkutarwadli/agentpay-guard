@@ -331,9 +331,16 @@ async def _expire(
 
 
 async def approve(
-    session: AsyncSession, approval_id: int, now: datetime, execute_window: timedelta
+    session: AsyncSession,
+    approval_id: int,
+    now: datetime,
+    execute_window: timedelta,
+    *,
+    decided_by: str = "user",
+    note: str | None = None,
 ) -> Approval:
-    """The user approves. Re-runs the policy first. Doesn't commit.
+    """The user (or, if they opted in, the Approval Predictor: `decided_by="model"`) approves.
+    Re-runs the policy first, whoever approves. Doesn't commit.
 
     Returns the approval. Check `.status`:
       approved → go ahead;  expired → too late;  rejected → the re-check blocked it
@@ -384,8 +391,10 @@ async def approve(
         return approval
 
     approval.status = ApprovalStatus.APPROVED.value
-    approval.decided_by = "user"
+    approval.decided_by = decided_by
     approval.decided_at = now
+    if note is not None:
+        approval.note = note
     approval.execute_before = now + execute_window
     pr.state = RequestState.AUTHORIZED.value
     pr.updated_at = now

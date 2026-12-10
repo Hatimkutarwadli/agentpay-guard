@@ -21,6 +21,7 @@ from app.api.agent_routes import router as agent_router
 from app.api.dashboard_routes import public_router
 from app.api.dashboard_routes import router as dashboard_router
 from app.api.explain_routes import router as explain_router
+from app.api.predictor_routes import router as predictor_router
 from app.api.webhook_routes import router as webhook_router
 from app.compiler.llm import LLM, GeminiLLM
 from app.config import Settings
@@ -29,6 +30,7 @@ from app.devclock import OffsetClock
 from app.explainer.embed import Embedder, GeminiEmbedder
 from app.health import router as health_router
 from app.payments.executor import worker_loop
+from app.predictor.model import DEFAULT_MODEL_PATH, LinearModel
 from app.rails import build_rail, build_verifiers
 from app.ratelimit import RateLimiter
 
@@ -42,6 +44,7 @@ def create_app(
     clock: Callable[[], datetime] = _utc_now,
     llm: LLM | None = None,
     embedder: Embedder | None = None,
+    predictor: LinearModel | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     # Movable demo clock: only in dev, only when switched on, and only when no test clock was
@@ -100,6 +103,14 @@ def create_app(
                     settings.embedding_dim,
                     settings.gemini_base_url,
                 )
+        # Approval Predictor (Phase 8): the model passed in (tests), else the committed file.
+        # A malformed file stops startup (better than scoring with wrong weights); a missing
+        # default file just means no model, and auto-approve never fires.
+        app.state.predictor = predictor
+        if predictor is None:
+            path = settings.predictor_model_file or DEFAULT_MODEL_PATH
+            if settings.predictor_model_file or DEFAULT_MODEL_PATH.exists():
+                app.state.predictor = LinearModel.load(path)
         worker = None
         if settings.worker_enabled:
             worker = asyncio.create_task(
@@ -127,12 +138,13 @@ def create_app(
             await redis.aclose()
             await engine.dispose()
 
-    app = FastAPI(title="AgentPay Guard", version="0.7.0", lifespan=lifespan)
+    app = FastAPI(title="AgentPay Guard", version="0.8.0", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(agent_router)
     app.include_router(admin_router)
     app.include_router(dashboard_router)
     app.include_router(explain_router)
+    app.include_router(predictor_router)
     app.include_router(public_router)
     app.include_router(webhook_router)
     return app

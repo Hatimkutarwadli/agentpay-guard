@@ -186,7 +186,7 @@ async def list_approvals(request: Request, status_filter: str = "pending") -> li
         # "merchant 1 (unknown)".
         return [
             {
-                **await serialize_loaded(session, pr),
+                **await serialize_loaded(session, pr, owner=True),
                 # Agent-written text: display it as plain text, never render or execute it.
                 "purpose_untrusted": pr.purpose,
             }
@@ -208,7 +208,7 @@ async def _decide(request: Request, approval_id: int, action: str) -> JSONRespon
             else:
                 approval = await payments.reject(session, approval_id, now(request))
             pr = await session.get(PaymentRequest, approval.payment_request_id)
-            payload = await serialize_loaded(session, pr) | {"note": approval.note}
+            payload = await serialize_loaded(session, pr, owner=True) | {"note": approval.note}
     except payments.NotFound as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
     except payments.InvalidTransition as exc:

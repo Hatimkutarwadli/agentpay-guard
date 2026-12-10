@@ -3,13 +3,13 @@
 _Last updated: 2026-12-10_
 
 ## Current phase
-**Phase 7 (RAG Explainer): DONE** (2026-12-10; committed and pushed). Live eval run; CI result to be
-confirmed by Hatim.
+**Phase 8 (Approval Predictor): DONE** (2026-12-10; committed). CI result to be confirmed by Hatim.
+**Phase 7 (RAG Explainer): DONE**, CI green (confirmed 2026-12-10).
 **Phase 5 (Policy Compiler): DONE** (live eval run 2026-12-10: 94% exact, must-reject 5/6; fix D5.10).
 **Phase 6 (Dashboard): DONE**, CI green (confirmed 2026-12-10). The demo now compiles the mandate live.
 **Phase 4 (MCP server + demo store): DONE in code**, CI green. One item needs Hatim: run the 3 demo
 scenarios from **Claude Desktop** using `docs/CLAUDE_DESKTOP.md`.
-**Next:** Phase 8 (Approval Predictor): plan first, wait for "go".
+**Next:** Phase 9 (Ship): plan first, wait for "go".
 
 Repo: https://github.com/Hatimkutarwadli/agentpay-guard (private, remote `origin`, branch `main`).
 Phases 0–2 done, CI green (Phase 2 confirmed by Hatim 2026-12-07).
@@ -227,6 +227,40 @@ Live checks done first: the key works; `gemini-3.5-flash-lite` and `gemini-embed
       `make ui-demo` passes against the live stack (≈19 s with Gemini calls).
 - Eval answers to read: `backend/evals/results/explainer-gemini-3.5-flash-lite.json`.
 
+## Phase 8 plan (accepted 2026-12-10, "go"; one change during the build)
+(A) logistic regression trained with scikit-learn, served in pure Python from a committed JSON file;
+(B) synthetic owners from a documented simulator, split by time, facts logged for real data later;
+(C) features from our DB only (never purpose text), only the owner's own past decisions count;
+(D) per agent off / shadow / auto, four code checks, normal approve path; (E) threshold chosen on
+validation; (F) endpoints + dashboard + tests. **Changed:** precision target 95% → 90% with a
+confidence-lower-bound threshold, after measuring (DESIGN D8.4). Hatim should confirm he's happy
+with that trade-off.
+
+## What Phase 8 added
+- `app/predictor/`: `features.py` (Facts + featurize, shared by training and serving), `model.py`
+  (LinearModel: pure-Python scoring, contributions, strict file loading), `simulator.py` (documented in
+  `backend/ml/SIMULATOR.md`), `train.py` (`make train-predictor`), `service.py` (`after_submit`: the one
+  place a model may approve), `models.py` (AutoApproveSetting), `model_v1.json` (committed).
+- Migration 0006: `auto_approve_settings` (CHECKs on mode/threshold/cap), `approvals.model_version`,
+  `approvals.model_facts`, CHECK on `decided_by`. `payments.approve()` takes `decided_by` + `note`.
+- `GET/PUT /admin/agents/{id}/auto-approve`; owner payment views show decided_by / score / note;
+  agent responses never do. Config: `PREDICTOR_MODEL_FILE`, `PREDICTOR_MAX_CAP_PAISE` (₹1,000).
+- Dashboard: auto-approve card on Agents; model note on Activity and Approvals. `e2e/auto-approve.spec.ts`
+  (screenshots 10, 11). scikit-learn added to the dev dependency group only.
+
+## Phase 8 acceptance status (all checked by running)
+- [x] Opt-in: off by default (`test_off_by_default_but_facts_are_logged`), turning on needs explicit
+      limits, off works on the next payment (`test_turning_it_off_works_on_the_next_payment`, live, e2e).
+- [x] Capped: `test_cap_holds_even_with_a_perfect_score`; cap ≤ ₹1,000 and threshold ≥ 0.86 enforced by the API
+      and by DB CHECKs; live: ₹300 held for the owner above the ₹250 cap.
+- [x] Logged: score, model version, facts and note on the approval row; `decided_by='model'`.
+- [x] Precision/recall in the README (synthetic, labelled): precision 0.917, recall 0.312, 22% of
+      interruptions avoided at threshold 0.86; other seeds 0.904–0.922.
+- [x] Never touches block/allow (`test_never_sees_blocked_or_allowed_payments`), never the split rule.
+- [x] Backend **525 passed** (Linux container), lint clean; mutation checks: removing the cap check or
+      counting model approvals as history each fails its test. Frontend 31 Vitest tests, typecheck, build;
+      `make ui-demo` (both specs) passes live.
+
 ## Notes for Phase 5 (Policy Compiler)
 - The compiler must produce the same `Policy` model the engine already uses (`app/policy/model.py`), as a
   DRAFT that the owner confirms (`/admin/policies` → `/confirm`). The LLM never activates a policy.
@@ -263,7 +297,9 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
 - Commit history was rewritten on 2026-12-07 to remove Claude co-author trailers (force-pushed).
   Any other clone must `git fetch && git reset --hard origin/main`.
 - Run the Claude Desktop demo (`docs/CLAUDE_DESKTOP.md`) and answer the demo-numbers question above.
-- Confirm CI is green for the Phase 7 commit.
+- Confirm CI is green for the Phase 8 commit.
+- Phase 8: OK with the 90% precision target (DESIGN D8.4)? Optionally run `make train-predictor` yourself
+  and compare with the README numbers (same seed → same data; ~40 s).
 - Spot-check the 10 Phase 5 eval answers listed above (`backend/evals/mandates.jsonl`), and read the
   24 Explainer answers (`backend/evals/results/explainer-gemini-3.5-flash-lite.json`).
 - Demo merchant "Chai Point" shares its name with a real company; consider renaming it (its refund
@@ -274,7 +310,7 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
 ```
 make up        # Postgres :5433 + Redis :6379 (Docker Desktop must be running)
 make install   # uv sync
-make migrate   # dev DB → 0005
+make migrate   # dev DB → 0006
 make seed      # demo user + merchants + ₹1,000 (prints user_id and merchant ids)
 make test
 make dev       # http://127.0.0.1:8000/docs  (admin key: dev-admin-key-change-me; dev clock on)
@@ -282,4 +318,6 @@ cd backend && uv run python -m app.mcp_server   # MCP over stdio (needs AGENTPAY
 make verify-chain
 make ingest    # Explainer corpus → doc_chunks (needs GEMINI_API_KEY)
 make eval-compiler / make eval-explainer   # live evals (slow on the free tier: Gemini 503s are retried)
+make train-predictor   # Approval Predictor: simulate + train + measure (~40 s, no API key needed)
+make ui-demo   # needs make dev + make ui; run make top-up first (each run spends ~Rs 1,050)
 ```

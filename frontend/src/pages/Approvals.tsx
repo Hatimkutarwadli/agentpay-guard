@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ModelNote } from "../components/AutoApprove";
 import { api, ApiError, errorText, type OwnerPayment } from "../api";
 import { Badge, Button, Card, ErrorBox, Notice, Reasons, UntrustedNote } from "../components/ui";
 import { useLoad, useServerNow } from "../hooks";
@@ -67,6 +68,7 @@ export function Approvals() {
             </div>
             <p className="mt-1 text-sm">{p.summary}</p>
             <Reasons reasons={p.reasons} />
+            <ModelNote approval={p.approval} />
             <UntrustedNote text={p.purpose_untrusted} />
             <div className="mt-3 flex gap-2">
               <Button

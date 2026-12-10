@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { ModelNote } from "../components/AutoApprove";
 import { api, errorText, type Items, type OwnerPayment } from "../api";
 import { ExplainPanel } from "../components/Explain";
 import { Badge, ErrorBox, UntrustedNote, when } from "../components/ui";
@@ -45,6 +46,7 @@ export function Activity() {
                   <td className="p-2"><Badge value={p.state} /></td>
                   <td className="p-2">
                     {p.summary}
+                    <ModelNote approval={p.approval} />
                     <UntrustedNote text={p.purpose_untrusted} />
                   </td>
                   <td className="p-2">

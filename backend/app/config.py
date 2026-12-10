@@ -71,6 +71,12 @@ class Settings(BaseSettings):
     # Calibrated on the eval set for gemini-embedding-001 at 768 dims (DESIGN D7.5).
     explainer_min_similarity: float = 0.60
 
+    # Approval Predictor (Phase 8). The model file is committed (app/predictor/model_v1.json,
+    # written by `make train-predictor`); None = that default. The cap is the most the owner may
+    # let the model approve in one payment: auto-approval is meant for small, routine payments.
+    predictor_model_file: str | None = None
+    predictor_max_cap_paise: int = 100_000  # ₹1,000
+
     # Dev-only demo aid: a movable clock (see app/devclock.py). Off unless asked for, even in
     # dev, so a deployment that forgets APP_ENV (default "dev") doesn't get a time machine.
     # `make dev` turns it on (backend/dev.env). Both are refused outside dev.

@@ -25,6 +25,7 @@ from app.merchants import CATALOGUES, Merchant, display_category, display_name
 from app.payments import service as payments
 from app.payments.models import Approval, PaymentAttempt, PaymentRequest
 from app.policy.engine import rupees
+from app.predictor import service as predictor
 from app.ratelimit import RateLimiterUnavailable
 
 router = APIRouter(prefix="/v1", tags=["agent"])
@@ -78,8 +79,9 @@ def serialize(
     replayed: bool = False,
     attempt: PaymentAttempt | None = None,
     merchant_name: str | None = None,
+    owner: bool = False,
 ) -> dict:
-    return {
+    out = {
         "payment_request_id": pr.id,
         "merchant_id": pr.merchant_id,
         "merchant_name": merchant_name,  # from our DB, validated (merchants.SAFE_NAME)
@@ -111,10 +113,20 @@ def serialize(
         "created_at": pr.created_at.isoformat(),
         "updated_at": pr.updated_at.isoformat(),
     }
+    # Owner views only. Agents get no signal about the Approval Predictor (who approved, or
+    # any score): an agent that could see scores could probe for what gets auto-approved.
+    if owner and approval is not None:
+        out["approval"] |= {
+            "decided_by": approval.decided_by,
+            "note": approval.note,
+            "model_score": approval.model_score,
+            "model_version": approval.model_version,
+        }
+    return out
 
 
 async def serialize_loaded(
-    session: AsyncSession, pr: PaymentRequest, replayed: bool = False
+    session: AsyncSession, pr: PaymentRequest, replayed: bool = False, owner: bool = False
 ) -> dict:
     approval = await session.scalar(select(Approval).where(Approval.payment_request_id == pr.id))
     attempt = await session.scalar(
@@ -127,6 +139,7 @@ async def serialize_loaded(
         replayed,
         attempt,
         display_name(merchant.id, merchant.name) if merchant else None,
+        owner,
     )
 
 
@@ -165,6 +178,17 @@ async def create_payment_request(
                 now=current,
                 approval_ttl=timedelta(seconds=state.settings.approval_ttl_s),
             )
+            # Phase 8: a new request that needs approval goes past the Approval Predictor,
+            # in this same transaction. It only acts if the owner opted in (see its module).
+            if not result.replayed and result.approval is not None:
+                await predictor.after_submit(
+                    session,
+                    result.request,
+                    result.approval,
+                    model=state.predictor,
+                    now=current,
+                    execute_window=timedelta(seconds=state.settings.execute_window_s),
+                )
             # Same loader for new and replayed requests, so a retry of a payment that has
             # since settled shows its execution too (it used to show execution: null).
             payload = await serialize_loaded(session, result.request, result.replayed)

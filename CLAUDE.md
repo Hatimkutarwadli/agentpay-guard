@@ -80,7 +80,9 @@ via winget. If a fresh shell can't find them, add `%LOCALAPPDATA%\Microsoft\WinG
 - `make verify-chain` / `make anchor` — ledger chain + anchor check / anchor today (dev DB)
 - `make bench` — ledger benchmark (wipes the TEST DB)
 - `make ui-install` / `make ui` / `make ui-test` — dashboard deps / dev server on 127.0.0.1:5173 / typecheck + Vitest
-- `make ui-demo` — Playwright: SPEC §3 demo through the dashboard (needs `make dev` + `make ui`); `make top-up` refills the dev wallet
+- `make ui-demo` — Playwright: SPEC §3 demo + auto-approve through the dashboard (needs `make dev` + `make ui`); `make top-up` refills the dev wallet (one run spends ~₹1,050)
+- `make train-predictor` — Approval Predictor: simulate, train, measure; writes `app/predictor/model_v1.json`
+  and `evals/results/predictor.json` (add `--with-db` via `uv run python -m app.predictor.train` to include real decisions)
 - `make eval-compiler` — 50-mandate Policy Compiler eval on the real Gemini API (needs `GEMINI_API_KEY` in `.env`)
 - `make ingest` — chunk + embed `backend/corpus` into the dev DB (only changed chunks are re-embedded)
 - `make eval-explainer` — 30-question Explainer eval on Gemini (after `make ingest`); add `--report-only`

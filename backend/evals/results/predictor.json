@@ -1,0 +1,111 @@
+{
+  "rows": {
+    "train": 16460,
+    "validation": 5487,
+    "test": 5487
+  },
+  "approve_rate_test": 0.643,
+  "models": {
+    "logistic_regression": {
+      "auc_test": 0.807,
+      "brier_test": 0.165,
+      "chosen_threshold": 0.86,
+      "test": {
+        "threshold": 0.86,
+        "precision": 0.917,
+        "recall": 0.312,
+        "interruptions_avoided": 0.219,
+        "auto_approved": 1202,
+        "wrong_auto_approvals": 100
+      },
+      "calibration_test": [
+        {
+          "bin": "0.0-0.2",
+          "n": 431,
+          "mean_score": 0.113,
+          "approved_rate": 0.086
+        },
+        {
+          "bin": "0.2-0.4",
+          "n": 644,
+          "mean_score": 0.305,
+          "approved_rate": 0.306
+        },
+        {
+          "bin": "0.4-0.6",
+          "n": 952,
+          "mean_score": 0.508,
+          "approved_rate": 0.525
+        },
+        {
+          "bin": "0.6-0.8",
+          "n": 1590,
+          "mean_score": 0.71,
+          "approved_rate": 0.721
+        },
+        {
+          "bin": "0.8-1.0",
+          "n": 1870,
+          "mean_score": 0.878,
+          "approved_rate": 0.882
+        }
+      ]
+    },
+    "gradient_boosting": {
+      "auc_test": 0.816,
+      "brier_test": 0.16,
+      "chosen_threshold": 0.88,
+      "test": {
+        "threshold": 0.88,
+        "precision": 0.916,
+        "recall": 0.289,
+        "interruptions_avoided": 0.203,
+        "auto_approved": 1113,
+        "wrong_auto_approvals": 93
+      }
+    }
+  },
+  "rule_baseline": {
+    "k": null,
+    "description": "verified food/groceries and amount \u2264 k \u00d7 threshold",
+    "best_validation_precision_lower_bound": 0.851
+  },
+  "perfect_knowledge_ceiling": {
+    "threshold": 0.78,
+    "precision": 0.892,
+    "recall": 0.639,
+    "interruptions_avoided": 0.46,
+    "auto_approved": 2526,
+    "wrong_auto_approvals": 272
+  },
+  "real_decisions_used": 0,
+  "other_seeds": [
+    {
+      "seed": 1,
+      "precision": 0.916,
+      "interruptions_avoided": 0.212
+    },
+    {
+      "seed": 2,
+      "precision": 0.915,
+      "interruptions_avoided": 0.199
+    },
+    {
+      "seed": 3,
+      "precision": 0.922,
+      "interruptions_avoided": 0.205
+    },
+    {
+      "seed": 4,
+      "precision": 0.904,
+      "interruptions_avoided": 0.259
+    },
+    {
+      "seed": 5,
+      "precision": 0.913,
+      "interruptions_avoided": 0.23
+    }
+  ],
+  "parity_max_abs_diff": 2.220446049250313e-16,
+  "min_threshold": 0.86
+}

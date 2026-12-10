@@ -135,7 +135,7 @@ async def list_payment_requests(
         rows = (await session.scalars(query)).all()
         items = [
             {
-                **await serialize_loaded(session, pr),
+                **await serialize_loaded(session, pr, owner=True),
                 "agent_id": pr.agent_id,
                 # Agent-written text: the UI shows it as plain text only.
                 "purpose_untrusted": pr.purpose,

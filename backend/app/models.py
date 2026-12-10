@@ -8,11 +8,13 @@ from app.ledger.models import Account, DailyAnchor, JournalEntry, Posting, User
 from app.merchants import Merchant
 from app.payments.models import Approval, PaymentAttempt, PaymentRequest, WebhookEvent
 from app.policy.models import PolicyRecord
+from app.predictor.models import AutoApproveSetting
 
 __all__ = [
     "Account",
     "Agent",
     "Approval",
+    "AutoApproveSetting",
     "DailyAnchor",
     "JournalEntry",
     "Merchant",

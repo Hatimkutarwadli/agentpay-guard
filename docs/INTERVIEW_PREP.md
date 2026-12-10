@@ -557,3 +557,59 @@ checked like any LLM output (unknown ids are dropped). The eval measures what it
   regenerating them, so the fix couldn't quietly change the answers.
 - **Result:** 95% (38/40 claims). One real error remains and is reported: ATM compensation stated as
   T + 1 day instead of T + 5. Lesson: check the measuring tool before trusting the number.
+
+## Phase 8: Approval Predictor
+
+### Q1. "Doesn't auto-approve break your rule that AI never decides whether money moves?" (likely question)
+It narrows the rule rather than breaking it, and the owner opts in per agent. The policy engine still
+decides allow / needs approval / block, and the model never sees blocked or allowed payments. In the
+approval zone it gives one number, and ordinary code decides what that number may do: the only
+approval reason must be the amount threshold, the score must be above the owner's threshold, and the
+amount must be under the owner's cap. Then it goes through the same approve function as the owner's
+click, including the policy re-check. Every auto-approval is logged with its score, and off works on
+the very next payment.
+
+### Q2. "You trained on synthetic data. What do your numbers actually prove?" (likely question)
+They prove the pipeline works: features, time-based split, threshold choice, serving, and that the
+served scorer matches scikit-learn. They don't prove it fits a real person, because the model learns
+my simulator's idea of an owner, and the README says that. To keep the numbers honest I show two
+comparison lines: a hand-written rule (it never reached 90% precision) and a "ceiling" that knows the
+simulator's true probabilities (46% of interruptions avoided, versus the model's 22%). Real decisions
+are logged with their facts from day one, so the same pipeline can retrain on them.
+
+### Q3. "Why logistic regression and not gradient boosting?" (why)
+I trained both. Gradient boosting was no better: precision 0.916 vs 0.917, AUC 0.816 vs 0.807. Logistic
+regression is a sum of weight times feature, so I can say exactly which features pushed a payment's
+score up or down, and the weights make sense (amount above the threshold pushes down most; the owner
+approving this merchant before pushes up). It also ships as a small JSON file scored in pure Python,
+so the server has no scikit-learn, and there's no pickle file that could run code when loaded.
+
+### Q4. "What is training/serving skew, and how did you avoid it?" (likely question)
+It's when the features at training time are computed differently from the features live, for example
+rupees in one place and paise in the other, so the model is silently wrong in production. I have one
+`featurize()` function used by both the simulator and the server. The server also stores the exact
+facts it used on every pending approval, so future training uses what was known at that moment, not
+a rebuilt guess.
+
+### Q5. "Where could a feedback loop have happened?" (likely question)
+A feedback loop is when the model's own outputs become its training signal. One feature is "how often
+has the owner approved this merchant". If the model's auto-approvals counted, every auto-approval
+would make the next one look safer, with no human involved. So only the owner's own decisions count.
+I have a test for that, and I broke the filter on purpose to check the test catches it. Agents also
+never see the score, so an agent can't probe which amounts get through.
+
+### STAR 1. My threshold promised 95% precision and delivered 90% (real, Phase 8)
+- **Situation:** the plan was to auto-approve only at 95% precision. On the first run, validation said
+  95%, but the test set (data the model had never seen) said 90%, and only 6% of interruptions were
+  avoided.
+- **Task:** find out whether this was a bug or a real limit, and fix it without fooling myself.
+- **Action:** even the "perfect" model that knows the true probabilities dropped from 95% to 93.5% on
+  test, so the threshold rule itself was the problem. Picking the lowest threshold where precision
+  touches 95% picks the spot where validation noise was lucky. I switched to a pessimistic estimate
+  (the Wilson lower bound), and used more simulated owners for a bigger validation set. I compared
+  the options on 4 random seeds: at 95% almost nothing could be automated, so I lowered the target to
+  90% and wrote down why (a wrong auto-approval is a small payment the policy already allowed, under
+  the owner's cap).
+- **Result:** test precision 0.917 and 22% of interruptions avoided. On 5 other seeds precision was
+  0.904–0.922, so the target is met every time, not just once. Lesson: choosing a threshold on noisy
+  data is itself a source of overfitting.

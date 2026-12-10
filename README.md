@@ -4,7 +4,9 @@ A guardrail and payment layer for AI agents. Agents can pay on your behalf throu
 but only inside plain-English spending mandates you set. Every payment is recorded in a
 tamper-evident double-entry ledger, and you can revoke an agent's access at any time.
 
-> **Status:** Phase 7 (Explainer) built: ask "why was this blocked?" or "can I get a refund?" and get
+> **Status:** Phase 8 (Approval Predictor) built: opt in per agent, and a small model approves routine
+> payments that only crossed your approval line, under your cap (91.7% precision on synthetic data).
+> Phase 7: ask "why was this blocked?" or "can I get a refund?" and get
 > an answer with sources (RBI circulars, merchant policies, the engine's decision record), or a refusal.
 > Phase 6: owner dashboard. Phase 5: English mandates become a policy *draft* you confirm (94% exact on
 > a 50-mandate eval). Phase 4: connect Claude Desktop with [`docs/CLAUDE_DESKTOP.md`](docs/CLAUDE_DESKTOP.md).
@@ -29,10 +31,11 @@ make bench               # ledger benchmark (uses the test database)
 make eval-compiler       # Policy Compiler eval: 50 mandates against the real Gemini API
 make ingest              # Explainer: chunk + embed backend/corpus (needs the Gemini key)
 make eval-explainer      # Explainer eval: 30 questions against the real Gemini API
+make train-predictor     # Approval Predictor: simulate, train, measure, write model_v1.json
 make ui-install          # dashboard dependencies (Node 24+)
 make ui                  # owner dashboard on http://127.0.0.1:5173 (needs `make dev` running)
-make ui-demo             # the SPEC demo clicked through the dashboard in a browser (Playwright)
-make top-up              # dev only: add ₹1,000 to the demo wallet (each demo run spends ₹340)
+make ui-demo             # the SPEC demo + auto-approve, clicked through the dashboard (Playwright)
+make top-up              # dev only: add ₹1,000 to the demo wallet (one ui-demo run spends ~₹1,050)
 ```
 The Policy Compiler and the Explainer need a free Gemini API key from Google AI Studio: put
 `GEMINI_API_KEY=...` in `.env` (gitignored), then run `make ingest` once. Everything else works without it.
@@ -255,7 +258,51 @@ keyword rank 1, vector rank 6), and the reranker fixes the order. The one real f
 ATM-failure compensation was stated as "after T + 1 day"; the circular says T + 5. The same model
 answers and judges, which is a known bias (DESIGN D7.7).
 
+## Approval Predictor (Phase 8)
+```
+payment ─► policy engine ─► block / allow ─────────────────────────────► (the model never sees these)
+                        └─► needs approval ─► facts logged ─► mode off    ─► owner decides
+                                                           ├─► shadow     ─► scored, owner decides
+                                                           └─► auto: only reason is the amount line? score ≥ threshold?
+                                                                     amount ≤ cap?  all yes ─► normal approve path (policy re-checked)
+```
+A logistic regression predicts "would the owner approve this?" from facts in our own database: amount
+÷ approval threshold, budget left, category, verified, hour, and the owner's earlier decisions at this
+merchant and for this agent. Never from the agent's purpose text. It's trained with scikit-learn and
+served from a JSON file in pure Python, matching scikit-learn to 2e-16. Opt-in per agent on the Agents
+page (`off` by default, `shadow`, `auto`), with a cap per payment (at most ₹1,000). Every auto-approval
+is logged with its score and model version; agents never see either. The model's own approvals never
+count as the owner's history, so it can't teach itself.
+
+| Owner opts in | Auto-approved ₹170; ₹300 held for the owner (above the ₹250 cap) |
+|---|---|
+| ![Settings](docs/screenshots/10-auto-approve-settings.png) | ![Activity](docs/screenshots/11-auto-approved.png) |
+
+### Approval Predictor metrics (synthetic data)
+**Measured on synthetic data**, not real people: 400 simulated owners with hidden habits and noisy
+decisions ([`backend/ml/SIMULATOR.md`](backend/ml/SIMULATOR.md)), split by time. Test set = the last
+20%, 5,487 payments that needed approval. Target: at least 90% of auto-approvals are ones the owner
+would have approved, with the threshold chosen on validation by a pessimistic (confidence lower
+bound) estimate (DESIGN D8.4). `make train-predictor`, full report in `backend/evals/results/predictor.json`.
+
+| Approach | Threshold | Precision | Recall | Interruptions avoided | Wrong / auto-approved |
+|---|---|---|---|---|---|
+| **Logistic regression (shipped)** | 0.86 | **0.917** | 0.312 | **22%** | 100 / 1,202 |
+| Gradient boosting (compared) | 0.88 | 0.916 | 0.289 | 20% | 93 / 1,113 |
+| Hand-written rule: verified food/groceries, amount ≤ k × threshold | never reached 90% on validation | | | | |
+| Ceiling: a model that knows the true probabilities | 0.78 | 0.892 | 0.639 | 46% | 272 / 2,526 |
+
+- *Precision*: of the payments it auto-approved, the share the owner would have approved. *Recall*: of
+  the payments the owner would approve, the share it handled. *Interruptions avoided*: the share of all
+  approval requests the owner never had to answer.
+- On 5 other random seeds: precision 0.904–0.922, interruptions avoided 20–26%.
+- Scores are calibrated: payments scored 0.8–1.0 averaged 0.88 and 88% were approved.
+- Honest reading: the model gets about half of what's possible here (22% vs 46%), because it can't
+  see each owner's private habits until their decisions build up. Even the ceiling misses 90% slightly,
+  because its threshold is also picked from noisy validation data. What these numbers can't tell you is
+  how well it fits a real person; real decisions are logged from day one for that.
+
 ## Tech stack
 Python 3.12 · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL 16 + pgvector · Redis ·
-pytest · MCP (`mcp` SDK v2) · Gemini API (REST, structured output) · React + TypeScript + Vite +
+pytest · scikit-learn (training only) · MCP (`mcp` SDK v2) · Gemini API (REST, structured output) · React + TypeScript + Vite +
 Tailwind · Vitest · Playwright · Docker Compose · GitHub Actions

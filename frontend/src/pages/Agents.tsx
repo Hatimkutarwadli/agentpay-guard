@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, errorText, type Agent, type Items, type Limits, type NewAgent, type User } from "../api";
 import { Badge, Button, Card, ErrorBox, Notice, when } from "../components/ui";
+import { AutoApproveCard } from "../components/AutoApprove";
 import { useLoad } from "../hooks";
 import { rupees } from "../money";
 
@@ -166,6 +167,7 @@ export function Agents() {
               </Button>
             )}
           </div>
+          {!a.revoked_at && <AutoApproveCard agentId={a.agent_id} />}
         </Card>
       ))}
     </section>

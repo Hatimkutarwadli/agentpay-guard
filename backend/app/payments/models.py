@@ -81,8 +81,12 @@ class Approval(Base):
         BigInteger, ForeignKey("payment_requests.id"), unique=True
     )
     status: Mapped[str] = mapped_column(Text)
-    decided_by: Mapped[str | None] = mapped_column(Text)  # user | model (Phase 8) | system
-    model_score: Mapped[float | None] = mapped_column(Float)  # Phase 8
+    decided_by: Mapped[str | None] = mapped_column(Text)  # user | model | system
+    # Phase 8 (Approval Predictor): the score, which model gave it, and the facts it saw.
+    # model_facts is stored for every pending approval, even with the predictor off.
+    model_score: Mapped[float | None] = mapped_column(Float)
+    model_version: Mapped[str | None] = mapped_column(Text)
+    model_facts: Mapped[dict | None] = mapped_column(JSONB)
     note: Mapped[str | None] = mapped_column(Text)  # why, e.g. "re-check failed: ..."
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # decide before this

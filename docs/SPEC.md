@@ -255,6 +255,19 @@ Features: amount, category, hour, merchant, agent, distance from limits, past de
 Start with synthetic data from a documented simulator, then real usage. Report precision
 at the chosen threshold.
 **Done when:** auto-approve is opt-in, capped, logged, and its precision/recall is in the README.
+Decided 2026-12-10 (details in DESIGN.md D8.x):
+- **(A)** Logistic regression trained with scikit-learn (dev dependency); the server scores it in pure
+  Python from a committed JSON file. Gradient boosting is measured for comparison only.
+- **(B)** Synthetic owners from a documented simulator (`backend/ml/SIMULATOR.md`); split by time.
+  Facts are logged on every pending approval so real decisions become training data (`--with-db`).
+- **(C)** Features never include the agent's purpose or the merchant's name. Past-decision features
+  count only the owner's own decisions, never the model's.
+- **(D)** Per agent: `off` (default) / `shadow` / `auto`. Auto-approves only when the sole approval
+  reason is the amount threshold (never the split rule), score ≥ threshold, and amount ≤ cap (cap at
+  most `PREDICTOR_MAX_CAP_PAISE`, default ₹1,000), through the normal approve path with its re-check.
+- **(E)** Precision target **90%** (changed from the planned 95% after measuring; DESIGN D8.4),
+  threshold chosen on validation by a confidence lower bound; owners may only choose stricter.
+- **(F)** Agents never see scores or who approved.
 
 ### Phase 9 — Ship (1 day)
 Deploy (Docker Compose on a free VM), README with architecture diagram, measured metrics,

@@ -25,7 +25,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   path: string,
   body?: unknown,
   opts: { auth?: boolean } = {},
@@ -95,11 +95,44 @@ export interface Payment {
   updated_at: string;
 }
 
+/** What only the owner sees about an approval: who decided, and the predictor's score. */
+export interface OwnerApproval {
+  id: number;
+  status: string;
+  expires_at: string;
+  execute_before: string | null;
+  decided_by?: "user" | "model" | "system" | null;
+  note?: string | null;
+  model_score?: number | null;
+  model_version?: string | null;
+}
+
 /** Payments as the owner sees them: with the agent's own note, which is untrusted text. */
 export interface OwnerPayment extends Payment {
   agent_id?: number;
   purpose_untrusted: string;
   note?: string | null;
+  approval: OwnerApproval | null;
+}
+
+export type AutoMode = "off" | "shadow" | "auto";
+
+export interface AutoApprove {
+  agent_id: number;
+  mode: AutoMode;
+  threshold: number | null;
+  cap_paise: number;
+  updated_at: string | null;
+  limits: { min_threshold: number | null; max_cap_paise: number };
+  model: null | {
+    version: string;
+    card: {
+      data?: string;
+      trained_at?: string;
+      target_precision?: number;
+      test_synthetic?: { precision?: number; recall?: number; interruptions_avoided?: number };
+    };
+  };
 }
 
 export interface User {
