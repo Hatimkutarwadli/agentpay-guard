@@ -3,7 +3,7 @@
 _Last updated: 2026-12-11_
 
 ## Current phase
-**Phase 9 (Ship): DONE in code** (2026-12-11; committed). Needs Hatim: create the VM and run
+**Phase 9 (Ship): DONE in code**, CI green (confirmed 2026-12-11). Needs Hatim: create the VM and run
 `deploy/deploy.sh`, set up the anchors repo, record the voice-over, make the repo public (see below).
 **Phase 8 (Approval Predictor): DONE** (2026-12-10; committed). CI result to be confirmed by Hatim.
 **Phase 7 (RAG Explainer): DONE**, CI green (confirmed 2026-12-10).
@@ -329,7 +329,16 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
 - Commit history was rewritten on 2026-12-07 to remove Claude co-author trailers (force-pushed).
   Any other clone must `git fetch && git reset --hard origin/main`.
 - Run the Claude Desktop demo (`docs/CLAUDE_DESKTOP.md`) and answer the demo-numbers question above.
-- Confirm CI is green for the Phase 8 commit.
+- Optional: run `make train-predictor` yourself and compare with the README numbers (same seed → same data; ~40 s).
+- Spot-check the 10 Phase 5 eval answers listed above (`backend/evals/mandates.jsonl`), and read the
+  24 Explainer answers (`backend/evals/results/explainer-gemini-3.5-flash-lite.json`).
+- **Phase 9 manual steps, in order** (CI green for `ae56c61`, confirmed by Hatim 2026-12-11):
+  1. Make the GitHub repo public (history scanned 2026-12-11: no secrets). Do this first: the VM
+     clones over HTTPS without a login.
+  2. Create the Oracle Always Free VM and follow `docs/DEPLOY.md` (`deploy/deploy.sh` does the rest).
+  3. Create the public anchors repo + deploy key, then install the cron line (`docs/DEPLOY.md`).
+  4. Add the voice-over to `docs/demo/agentpay-guard-demo.webm` (`docs/DEMO_SCRIPT.md`), upload as
+     Unlisted, put the link at the top of README.md (replace "_link added after recording_").
 - Optional: run `make train-predictor` yourself and compare with the README numbers (same seed → same data; ~40 s).
 - Spot-check the 10 Phase 5 eval answers listed above (`backend/evals/mandates.jsonl`), and read the
   24 Explainer answers (`backend/evals/results/explainer-gemini-3.5-flash-lite.json`).

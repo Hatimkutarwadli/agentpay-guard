@@ -25,6 +25,8 @@ swap before building (`sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfil
 /swapfile && sudo swapon /swapfile`).
 
 ## 2. Install and start (about 10 minutes)
+The repo must be **public** first (the clone below doesn't log in), and run `sudo apt install -y make`
+so the everyday `make prod-*` commands work.
 ```bash
 ssh ubuntu@<public-ip>
 git clone https://github.com/Hatimkutarwadli/agentpay-guard.git && cd agentpay-guard
