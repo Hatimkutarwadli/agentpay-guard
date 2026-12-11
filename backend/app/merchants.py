@@ -28,7 +28,7 @@ class Merchant(Base):
 DEMO_MERCHANTS = [
     # name, category, verified
     ("SnackKart", "food", True),
-    ("Chai Point", "food", True),
+    ("Chai Corner", "food", True),
     ("Roadside Rolls", "food", False),  # real food shop, but not verified
     ("GadgetHub", "electronics", True),  # verified, but not food
 ]
@@ -67,7 +67,7 @@ CATALOGUES: dict[str, list[tuple[str, str, int]]] = {
         ("party-box", "Party snack box", 22_000),
         ("masala-chips", "Masala chips", 2_000),
     ],
-    "Chai Point": [
+    "Chai Corner": [
         ("masala-chai", "Masala chai", 3_000),
         ("samosa", "Samosa (2 pcs)", 4_000),
     ],
@@ -76,9 +76,18 @@ CATALOGUES: dict[str, list[tuple[str, str, int]]] = {
 }
 
 
+# "Chai Point" is also the name of a real company, so the demo tea shop was renamed (2026-12-11).
+RENAMED = {"Chai Point": "Chai Corner"}
+
+
 async def seed_demo_merchants(session: AsyncSession) -> dict[str, int]:
     """Idempotent: creates the demo merchants if missing; returns name → id."""
     existing = {m.name: m for m in await session.scalars(select(Merchant))}
+    # Demo merchants renamed later keep their id (and their payment history) when re-seeded.
+    for old, new in RENAMED.items():
+        if old in existing and new not in existing:
+            existing[new] = existing.pop(old)
+            existing[new].name = new
     for name, category, verified in DEMO_MERCHANTS:
         validate_merchant_name(name)
         if name not in existing:

@@ -1,0 +1,76 @@
+# Production / demo deployment (Phase 9): docker compose -f docker-compose.prod.yml up -d --build
+# Settings come from .env.prod (gitignored; copy .env.prod.example or run deploy/deploy.sh).
+#
+# Only the web container (Caddy) is reachable from outside, on 80/443. Postgres, Redis and the
+# API sit on the internal compose network with no published ports.
+
+# Its own project name: otherwise it would share containers and the data volume with the dev
+# docker-compose.yml in the same folder.
+name: agentpay-prod
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agentpay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
+      POSTGRES_DB: agentpay
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentpay -d agentpay"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"] # rate-limit counters only
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      APP_ENV: prod
+      DATABASE_URL: postgresql+asyncpg://agentpay:${POSTGRES_PASSWORD}@postgres:5432/agentpay
+      REDIS_URL: redis://redis:6379/0
+      WORKER_ENABLED: "true"
+      DEV_CLOCK_ENABLED: "false"
+    volumes:
+      - ./anchors:/data/anchors # daily anchors, exported outside the database (pushed by cron)
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/health').status != 200)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data # HTTPS certificates: kept, so restarts don't hit Let's Encrypt limits
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

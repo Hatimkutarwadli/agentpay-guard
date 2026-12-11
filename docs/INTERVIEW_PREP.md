@@ -431,7 +431,7 @@ directly with httpx: it's one request, easy to fake in tests, and I'm not tied t
 - **Task:** catch a policy that is *looser* than what the owner wrote, without trusting the AI.
 - **Action:** I added the check in the other direction. Code looks for things the owner wrote (money
   amounts, times, "night", merchant names, "food", "verified") that no rule in the policy uses, and
-  shows a warning before the owner confirms. The first run warned on one correct answer ("Chai Point"
+  shows a warning before the owner confirms. The first run warned on one correct answer ("Chai Corner"
   looked like the word "chai"), so I remove merchant names before looking for category words.
 - **Result:** removing any one rule from the demo mandate now produces a warning
   (`test_a_dropped_rule_is_pointed_out`), and the 44 correct eval answers produce zero warnings. Lesson:
@@ -613,3 +613,57 @@ never see the score, so an agent can't probe which amounts get through.
 - **Result:** test precision 0.917 and 22% of interruptions avoided. On 5 other seeds precision was
   0.904–0.922, so the target is met every time, not just once. Lesson: choosing a threshold on noisy
   data is itself a source of overfitting.
+
+## Phase 9: Ship
+
+### Q1. "How is it deployed, and what's open to the internet?" (likely question)
+One Docker Compose file on a free Oracle Cloud VM, with four containers: Postgres, Redis, the API, and
+Caddy. Only Caddy has open ports (80 and 443). It gets an HTTPS certificate by itself and forwards
+API paths to the API container. Postgres and Redis can only be reached from inside the Docker network.
+The API runs as a non-root user and refuses to start if the admin key is missing or still the default.
+Secrets live in a `.env.prod` file made on the server with random values, and it is never in git.
+
+### Q2. "What's your p95 latency, and what takes the time?" (likely question)
+The policy check itself is about 5 microseconds at p50 and 11 at p95. It's plain Python comparing numbers.
+The whole payment request is about 28–64 ms at p50 and 100–170 ms at p95 on my laptop in Docker.
+Almost all of that is the database: locking the wallet, writing the hold to the ledger, and committing.
+I give a range, not one number, because two runs on a laptop differed by 2×, and pretending to be more
+precise than that would be dishonest.
+
+### Q3. "Why a VM and not a serverless platform?" (why)
+The app needs Postgres with pgvector, Redis, and a background worker that is always on (it expires
+approvals and retries jobs). Free serverless tiers sleep when idle or don't run background work, so the
+worker would silently stop. A VM runs exactly the same compose file I test on my laptop, so
+"works on my machine" and "works in production" are the same thing. The cost is that I do the updates myself.
+
+### Q4. "What's your threat model?" (likely question)
+I list nine threats in the README. Each has the defence and the test that proves it. The main ones:
+prompt injection in agent or merchant text (it never reaches the policy engine, and the LLM only sees it
+as quoted data); an agent splitting a payment to slip under a limit (budgets come from the ledger,
+plus a split rule); a stolen agent token (hashed, scoped, revoked instantly); forged or replayed
+webhooks (HMAC signature with a time window); and someone editing old ledger rows (hash chain, plus
+daily anchors pushed to a public repo). The point of the test names is that a reviewer can run them.
+
+### STAR 1. My benchmark said zero payments were ever allowed (real, Phase 9)
+- **Situation:** the first latency benchmark of the full payment request reported 0 `allow` decisions
+  out of 1,000. Only blocks and approvals.
+- **Task:** decide whether the latency numbers meant anything. An `allow` writes to the ledger, so it's
+  the slowest path, and it was missing.
+- **Action:** I checked the decision reasons. Every request after the first was hitting the split rule
+  ("several payments to one merchant in a short window"), because the benchmark's clock never moved.
+  I made the test clock move forward 16 minutes per request, past the split window, so the benchmark
+  sees a realistic mix.
+- **Result:** 283 allow, 229 needs-approval, 488 block, and p50 28–64 ms over two runs. Lesson: before
+  trusting a performance number, check that the benchmark exercises the path you think it does.
+
+### STAR 2. Testing on a fresh wallet found a misleading message (real, Phase 9)
+- **Situation:** the auto-approve browser test passed on my dev database. On the new production
+  stack, with a fresh ₹1,000 wallet, it failed twice.
+- **Task:** make the test pass for the right reasons, not just make it green.
+- **Action:** the first failure was real arithmetic: the test spent more than ₹1,000, which my dev
+  wallet hid because it had been topped up. I cut the history amounts. The second failure was a
+  ₹300 payment above the ₹250 cap. The UI said "score too low" because the score was checked before
+  the cap. Both checks blocked it, but the message hid the real reason. I put the cap check first,
+  since it's the owner's own hard rule.
+- **Result:** `auto-approve.spec.ts` passes on both a fresh production stack and dev, and the note
+  now says "₹300 is above the cap of ₹250". Lesson: test on a clean environment, because old data hides bugs.

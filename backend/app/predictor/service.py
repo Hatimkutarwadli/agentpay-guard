@@ -11,8 +11,8 @@ or an allowed payment: those never reach it.
                         * the only reason for approval is the plain amount threshold
                           (never the split-payment rule: that exists to catch an agent
                           working around approvals, so a human must see it)
-                        * score ≥ the owner's threshold (never below the model's minimum)
                         * amount ≤ the owner's cap
+                        * score ≥ the owner's threshold (never below the model's minimum)
                       and then it goes through payments.approve(): the same re-check of the
                       policy the owner's own click gets, recorded as decided_by="model".
 
@@ -164,10 +164,11 @@ async def after_submit(
     rules = {r["rule"] for r in pr.decision_reasons if r.get("outcome") == "needs_approval"}
     if rules != {PLAIN_THRESHOLD_RULE}:
         why = "the split-payment rule fired; the owner must see it"
+    elif pr.amount_paise > setting.cap_paise:
+        # Before the score: the cap is a hard limit, so it's the reason to show when it applies.
+        why = f"{rupees(pr.amount_paise)} is above the cap of {rupees(setting.cap_paise)}"
     elif score < threshold:
         why = f"score {score:.2f} is below the threshold {threshold:.2f}"
-    elif pr.amount_paise > setting.cap_paise:
-        why = f"{rupees(pr.amount_paise)} is above the cap of {rupees(setting.cap_paise)}"
     else:
         note = (
             f"auto-approved by model {model.version}: score {score:.2f} ≥ {threshold:.2f}, "

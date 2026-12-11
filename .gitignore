@@ -25,3 +25,10 @@ Thumbs.db
 
 # Exported ledger anchors (dev). In deployment they go to a separate git repo.
 backend/anchors/
+
+# Production settings (secrets) and exported anchors on the server
+.env.prod
+/anchors/
+
+# Recorded demo video (large; uploaded elsewhere)
+docs/demo/*.webm

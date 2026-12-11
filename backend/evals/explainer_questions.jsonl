@@ -18,7 +18,7 @@
 {"id": "q18", "question": "How long do I have to report a missing item to SnackKart?", "gold": [{"doc": "snackkart", "contains": "within 24 hours"}]}
 {"id": "q19", "question": "Does Roadside Rolls give refunds?", "gold": [{"doc": "roadside-rolls", "contains": "All sales are final"}]}
 {"id": "q20", "question": "Can I return an opened USB cable to GadgetHub?", "gold": [{"doc": "gadgethub", "contains": "only if they are faulty"}]}
-{"id": "q21", "question": "If I cancel my Chai Club subscription, do I get money back for this month?", "gold": [{"doc": "chai-point", "contains": "current month is not refunded"}]}
+{"id": "q21", "question": "If I cancel my Chai Club subscription, do I get money back for this month?", "gold": [{"doc": "chai-corner", "contains": "current month is not refunded"}]}
 {"id": "q22", "question": "Why did a payment need my approval even though it was below my approval threshold?", "gold": [{"doc": "agentpay-guard-rules", "contains": "added together"}]}
 {"id": "q23", "question": "What happens if I don't approve a pending payment in time?", "gold": [{"doc": "agentpay-guard-rules", "contains": "expires"}]}
 {"id": "q24", "question": "Can the purpose text an agent writes get a payment approved?", "gold": [{"doc": "agentpay-guard-rules", "contains": "cannot change it"}]}

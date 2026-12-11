@@ -1,0 +1,11 @@
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.hypothesis
+tests
+evals
+scripts
+ml
+anchors
+dev.env

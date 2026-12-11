@@ -219,7 +219,7 @@ def unused_mentions(policy: Policy, text: str, merchant_names: dict[int, str]) -
         if name.lower() in lowered and mid not in policy.merchants.deny_ids:
             out.append(f"Your text mentions {name}, but there is no rule about it.")
     if policy.budget is not None and not policy.budget.categories:
-        # Merchant names out first: "Chai Point" is a merchant, not a mention of food.
+        # Merchant names out first: "Chai Corner" is a merchant, not a mention of food.
         without_names = lowered
         for name in merchant_names.values():
             without_names = without_names.replace(name.lower(), " ")

@@ -1,7 +1,7 @@
 ---
-title: Chai Point (demo) refund policy
-issuer: Chai Point (demo merchant)
-merchant: Chai Point
+title: Chai Corner (demo) refund policy
+issuer: Chai Corner (demo merchant)
+merchant: Chai Corner
 date: 2026-12-10
 source_type: merchant_policy
 note: Fictional policy written for the AgentPay Guard demo. Not the policy of any real company with this name.

@@ -934,7 +934,7 @@ produces can become active without `/confirm`). These were real and are fixed, e
   the text that no rule uses become **warnings** shown before confirming. Dropping each rule of the demo
   mandate produces a warning (`test_a_dropped_rule_is_pointed_out`), and the 44 correct eval answers
   produce none (`test_correct_policies_in_the_eval_set_get_no_such_warnings`; the first run had one false
-  warning: "Chai Point" read as the food word "chai", so merchant names are removed first).
+  warning: "Chai Corner" read as the food word "chai", so merchant names are removed first).
 - **Per-window timezones are rejected.** The schema never offers one, but `Policy.parse` accepts it, and
   it would silently move the night window by hours (`test_a_per_window_timezone_is_rejected`).
 - **Stronger escaping.** The mandate, merchant list and the previous answer (in the retry) are escaped
@@ -1307,3 +1307,107 @@ to do. Plan accepted by Hatim 2026-12-10 ("go"); the precision target changed du
   422; after "off", the next payment went to the owner. `e2e/auto-approve.spec.ts` does the same
   through the dashboard.
 - **Interview Q:** "How do you know auto-approve is safe to turn on?"
+
+## Phase 9 — Ship
+
+Plan accepted by Hatim 2026-12-11 ("go, keep key private, rename Chai Point, 90% is fine").
+
+### D9.1 Two production images; Caddy serves the dashboard and proxies the API
+- **Decision:** `backend/Dockerfile` is two stages: uv installs the locked, non-dev dependencies into
+  `/venv`, then only that venv and the app code are copied into `python:3.12-slim`. It runs as a
+  non-root user (uid 10001) and runs `alembic upgrade head` before uvicorn. `frontend/Dockerfile`
+  builds the dashboard with Node and copies only `dist/` into `caddy:2-alpine`. Caddy serves the
+  dashboard and sends `/v1`, `/admin`, `/public`, `/webhooks`, `/health` and `/docs` to the API, so the
+  browser sees one origin (no CORS) and only Caddy publishes ports (80/443).
+- **Alternatives:** one image with nginx + uvicorn; serving the built dashboard from FastAPI; nginx +
+  certbot for HTTPS.
+- **Why:** Caddy gets and renews a Let's Encrypt certificate by itself from one line (the hostname), which is
+  less to get wrong than certbot. Two small images keep Node and the build tools out of production
+  (api 358 MB with no scikit-learn, web 92 MB). Postgres and Redis have no published ports, so they're
+  reachable only on the compose network. The prod settings refuse to start without an admin key.
+- **Interview Q:** "How is this deployed, and what's exposed to the internet?"
+
+### D9.2 Security headers: a strict CSP on the dashboard only
+- **Decision:** the dashboard gets `Content-Security-Policy: default-src 'self'; script-src 'self'; …;
+  frame-ancestors 'none'` plus `nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`;
+  HSTS everywhere. The CSP is not applied to `/docs`.
+- **Alternatives:** one CSP for the whole site; no CSP.
+- **Why:** the owner's admin key sits in the browser's session storage, so an injected script would
+  be the worst bug. A CSP that allows only our own scripts makes an XSS (cross-site scripting: a page
+  running script an attacker supplied) much harder to use. Swagger UI at `/docs` loads from a CDN, and
+  one site-wide CSP would break it, so the strict rules sit on the dashboard where the key lives.
+- **Interview Q:** "How do you protect the admin key in the browser?"
+
+### D9.3 Compose: its own project name, its own env file
+- **Decision:** `docker-compose.prod.yml` starts with `name: agentpay-prod`, and every `make prod-*`
+  target passes `--env-file .env.prod`. `deploy/deploy.sh` creates `.env.prod` with
+  `openssl rand -hex 32` secrets (file mode 600).
+- **Alternatives:** the default project name (the folder name); relying on `.env`.
+- **Why:** both compose files live in the same folder, so by default they'd share a project name, and
+  `prod up` would have replaced the dev Postgres container and reused its volume. Compose also reads
+  `.env` for `${...}` values, which is the dev file. Caught by reading the docs before the first run,
+  not by losing data.
+- **Interview Q:** "How do you keep production secrets out of git?"
+
+### D9.4 Free hosting: Oracle Always Free VM, sslip.io hostname
+- **Decision:** `docs/DEPLOY.md` targets an Oracle Cloud Always Free Ampere VM (Ubuntu); GCP's e2-micro
+  with swap is the fallback. The hostname is `<ip-with-dashes>.sslip.io`, which resolves to the IP
+  with no DNS setup, so Caddy can get a real certificate. The admin key stays private (Hatim's
+  decision); visitors see the video, the README and `/public/anchors`.
+- **Alternatives:** Render/Railway/Fly free tiers; buying a domain; a public read-only demo key.
+- **Why:** the app needs Postgres + pgvector, Redis and a background worker running all the time;
+  free PaaS tiers sleep or drop one of those. A VM runs the same compose file as the laptop. Oracle's
+  Ubuntu image blocks ports with iptables as well as the cloud security list, so `deploy.sh` opens 80/443 in both.
+  A public key would let anyone spend the demo wallet and use up the Gemini free quota.
+- **Interview Q:** "Why a VM and not a serverless platform?"
+
+### D9.5 Anchors published to a separate public git repo by cron
+- **Decision:** `deploy/anchor-publish.sh` runs daily at 00:05 IST (18:35 UTC). It anchors yesterday's
+  ledger (an IST day), copies the file into a clone of a public "anchors" repo with `cp -n` (never
+  overwrite), commits and pushes with a deploy key that can write only that repo.
+- **Alternatives:** keep anchors only on the server; post them to a blockchain; a paid timestamping
+  service.
+- **Why:** an anchor only helps if a copy lives somewhere the server's operator can't quietly rewrite.
+  GitHub records when each commit was pushed, and other people's clones keep the old history, so
+  rewriting the ledger *and* its anchors would be visible. Free, no new dependency.
+- **Interview Q:** "Your server could just rewrite the whole chain. What stops that?"
+
+### D9.6 Decision latency: measured two ways, on Linux, with a moving clock
+- **Decision:** `scripts/bench_decisions.py` times (1) `evaluate()` alone, n × 100 calls, and (2) the
+  full `POST /v1/payment-requests` in-process through the ASGI app against the test Postgres + Redis
+  (auth, rate limit, policy, approval or ledger posting). 50 warm-up requests; the dev clock moves
+  16 minutes per request; run in the Linux container.
+- **Alternatives:** time only the engine; time over HTTP with a load tool (k6, wrk); run on Windows.
+- **Why:** the engine number (~5 µs p50) shows the rules are cheap, but a reviewer cares about the
+  request. Measuring both shows that almost all request time is the database, not the policy. The
+  first run had zero `allow` decisions because a fixed clock put every request in the split-payment
+  window, so the clock now moves. Two runs gave p50 28 and 64 ms, so the README shows a range: Docker
+  Desktop on a laptop is noisy, and one number would overstate the precision.
+- **Interview Q:** "What's your p95 latency, and what dominates it?"
+
+### D9.7 Threat model in the README, each row tied to a test name
+- **Decision:** the README threat table lists 9 threats (SPEC §11's six, with prompt injection split into
+  agent text and merchant text, plus gaming the Approval Predictor and a stolen or default admin key),
+  each with its mitigation and the exact tests that prove it.
+- **Why:** "we handle prompt injection" is a claim; a test name is evidence a reviewer can run.
+- **Interview Q:** "What's your threat model?"
+
+### D9.8 Demo video recorded by Playwright, voice added by hand
+- **Decision:** `e2e-video/demo-video.spec.ts` drives the dashboard (real MCP-style agent calls, live
+  Gemini compile) with captions, against a fresh `agentpay_demo` database, and records 1280×720 video.
+  The agent token input is hidden with CSS during recording. Hatim records the narration
+  (`docs/DEMO_SCRIPT.md`).
+- **Alternatives:** screen-record by hand; a slide deck.
+- **Why:** repeatable: after a UI change it's re-recorded in about two minutes instead of retaking
+  everything. A fresh database means no test clutter on screen. Captions make it readable with the sound off.
+  The video file itself is not committed (it's linked).
+- **Interview Q:** "How did you make the demo?"
+
+### D9.9 Small changes made while shipping
+- **"Chai Point" renamed to "Chai Corner"** (Hatim's decision): a demo merchant shouldn't share its
+  name with a real chain. `seed_demo_merchants` renames an old row in place (same id, so old ledger
+  entries still point to it), with a test. The stored explainer eval result's chunk id was edited to
+  `chai-corner#3` to match; the scores themselves did not change.
+- **Auto-approve check order: split → cap → score** (was split → score → cap). Found while testing on
+  a fresh wallet: a ₹300 request above the cap showed "score too low" when the real reason was the cap.
+  The cap is a hard rule the owner set, so it's reported first. Same result, clearer reason.

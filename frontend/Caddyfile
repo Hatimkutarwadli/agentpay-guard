@@ -1,0 +1,31 @@
+# SITE_ADDRESS: a hostname (e.g. 203-0-113-7.sslip.io) gets HTTPS from Let's Encrypt
+# automatically; ":80" serves plain HTTP (local testing only).
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# API paths go to the backend container. Everything else is the dashboard.
+	@api path /v1/* /admin/* /public/* /webhooks/* /health /docs /openapi.json
+	handle @api {
+		reverse_proxy api:8000
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+		header {
+			# The dashboard loads only its own scripts and styles and talks only to its own API.
+			# Even if agent-written text ever got rendered as HTML, injected scripts couldn't run.
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			X-Frame-Options DENY
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		}
+	}
+
+	# Everywhere: browsers that once saw HTTPS stay on HTTPS (ignored over plain HTTP).
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

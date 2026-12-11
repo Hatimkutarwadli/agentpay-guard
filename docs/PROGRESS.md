@@ -1,15 +1,17 @@
 # Progress — read this first in every new session
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Current phase
+**Phase 9 (Ship): DONE in code** (2026-12-11; committed). Needs Hatim: create the VM and run
+`deploy/deploy.sh`, set up the anchors repo, record the voice-over, make the repo public (see below).
 **Phase 8 (Approval Predictor): DONE** (2026-12-10; committed). CI result to be confirmed by Hatim.
 **Phase 7 (RAG Explainer): DONE**, CI green (confirmed 2026-12-10).
 **Phase 5 (Policy Compiler): DONE** (live eval run 2026-12-10: 94% exact, must-reject 5/6; fix D5.10).
 **Phase 6 (Dashboard): DONE**, CI green (confirmed 2026-12-10). The demo now compiles the mandate live.
 **Phase 4 (MCP server + demo store): DONE in code**, CI green. One item needs Hatim: run the 3 demo
 scenarios from **Claude Desktop** using `docs/CLAUDE_DESKTOP.md`.
-**Next:** Phase 9 (Ship): plan first, wait for "go".
+**Next:** all 9 phases are built. Remaining work is Hatim's manual steps under "Waiting on Hatim".
 
 Repo: https://github.com/Hatimkutarwadli/agentpay-guard (private, remote `origin`, branch `main`).
 Phases 0–2 done, CI green (Phase 2 confirmed by Hatim 2026-12-07).
@@ -261,6 +263,36 @@ with that trade-off.
       counting model approvals as history each fails its test. Frontend 31 Vitest tests, typecheck, build;
       `make ui-demo` (both specs) passes live.
 
+## Phase 9 plan (accepted 2026-12-11: "go, keep key private, rename Chai Point, 90% is fine")
+(A) prod Dockerfiles + Caddy + `docker-compose.prod.yml`; (B) `docs/DEPLOY.md` + `deploy/deploy.sh` for
+an Oracle Always Free VM, sslip.io hostname, anchors pushed to a public repo by cron; (C) decision
+latency benchmark; (D) README rewritten for a recruiter (diagram, metrics); (E) threat model with test
+names; (F) demo video recorded by Playwright + narration script. Also: CI builds the images; git
+history scanned for secrets. Design: DESIGN.md D9.1–D9.9.
+
+## What Phase 9 added
+- `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/Caddyfile`, `docker-compose.prod.yml`,
+  `.env.prod.example` (the real `.env.prod` is gitignored), `make prod-up / prod-seed / prod-logs / prod-down`.
+- `deploy/deploy.sh` (first-time VM setup), `deploy/anchor-publish.sh` (daily cron), `docs/DEPLOY.md`.
+- `backend/scripts/bench_decisions.py` (decision latency; run in the Linux container, wipes the TEST DB).
+- `frontend/e2e-video/demo-video.spec.ts` + `playwright.video.config.ts` (`make demo-video`),
+  `docs/DEMO_SCRIPT.md` (how to record + narration). Video output `docs/demo/*.webm` is gitignored.
+- README rewritten (pitch, metrics table, Mermaid diagram, threat model); CI `images` job.
+- "Chai Point" → "Chai Corner" (seed renames the old row in place); predictor check order split → cap → score.
+- Demo database `agentpay_demo` (in the dev Postgres) is used only for recording the video.
+
+## Phase 9 acceptance status (all checked by running, on the laptop)
+- [x] Deploy: `make prod-up` on the laptop: 4 containers healthy; only Caddy publishes ports; CSP and
+      other headers present; `/admin` without key → 401; dev clock off (404); API runs as `app`.
+      `auto-approve.spec.ts` passes against it (`E2E_BASE_URL=http://127.0.0.1`); ingest + explainer
+      answer with a citation; anchor + `verify` OK. **Not yet on a real VM** (needs Hatim's cloud account).
+- [x] README with architecture diagram (Mermaid), measured metrics, threat model with test names.
+- [x] Demo video: recorded (79 s, all 8 scenes checked frame by frame). **Voice-over + upload: Hatim.**
+- [x] Decision latency: engine p50 ~5 µs / p95 ~11 µs; full request p50 28–64 ms / p95 102–172 ms.
+- [x] Git history scanned for secrets: only placeholders and a fake `rzp_live_abc123` test value.
+- [x] Tests: backend **526 passed** (Linux container), lint clean; frontend 31 Vitest tests, typecheck;
+      `make ui-demo` (both specs) passes on the dev stack.
+
 ## Notes for Phase 5 (Policy Compiler)
 - The compiler must produce the same `Policy` model the engine already uses (`app/policy/model.py`), as a
   DRAFT that the owner confirms (`/admin/policies` → `/confirm`). The LLM never activates a policy.
@@ -298,12 +330,16 @@ MSYS_NO_PATHCONV=1 docker run --rm --network agentpay-guard_default -v "E:/Proje
   Any other clone must `git fetch && git reset --hard origin/main`.
 - Run the Claude Desktop demo (`docs/CLAUDE_DESKTOP.md`) and answer the demo-numbers question above.
 - Confirm CI is green for the Phase 8 commit.
-- Phase 8: OK with the 90% precision target (DESIGN D8.4)? Optionally run `make train-predictor` yourself
-  and compare with the README numbers (same seed → same data; ~40 s).
+- Optional: run `make train-predictor` yourself and compare with the README numbers (same seed → same data; ~40 s).
 - Spot-check the 10 Phase 5 eval answers listed above (`backend/evals/mandates.jsonl`), and read the
   24 Explainer answers (`backend/evals/results/explainer-gemini-3.5-flash-lite.json`).
-- Demo merchant "Chai Point" shares its name with a real company; consider renaming it (its refund
-  policy in `backend/corpus/merchants/` is fictional and says so).
+- **Phase 9 manual steps, in order:**
+  1. Confirm CI is green for the Phase 9 commit (new `images` job builds both Docker images).
+  2. Create the Oracle Always Free VM and follow `docs/DEPLOY.md` (`deploy/deploy.sh` does the rest).
+  3. Create the public anchors repo + deploy key, then install the cron line (`docs/DEPLOY.md`).
+  4. Add the voice-over to `docs/demo/agentpay-guard-demo.webm` (`docs/DEMO_SCRIPT.md`), upload as
+     Unlisted, put the link at the top of README.md (replace "_link added after recording_").
+  5. Make the GitHub repo public (history scanned 2026-12-11: no secrets).
 - Optional: antivirus exclusions; `winget install GitHub.cli` + `gh auth login` so Claude can watch CI.
 
 ## How to run
@@ -320,4 +356,8 @@ make ingest    # Explainer corpus → doc_chunks (needs GEMINI_API_KEY)
 make eval-compiler / make eval-explainer   # live evals (slow on the free tier: Gemini 503s are retried)
 make train-predictor   # Approval Predictor: simulate + train + measure (~40 s, no API key needed)
 make ui-demo   # needs make dev + make ui; run make top-up first (each run spends ~Rs 1,050)
+make prod-up / prod-seed / prod-logs / prod-down   # production stack locally (needs .env.prod)
+make demo-video   # re-record the demo video: see docs/DEMO_SCRIPT.md (uses the agentpay_demo DB)
+# latency benchmark: in the Linux container command above, replace the pytest part with
+#   uv run python scripts/bench_decisions.py
 ```

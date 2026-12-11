@@ -59,7 +59,7 @@ async def test_two_halves_of_a_split_payment(world):
 async def test_other_merchants_and_later_payments_are_not_affected(world):
     # Amounts stay well inside the ₹300 weekly budget, so only the split rule is in play.
     await world.pay(10_000, key="snack")
-    other = (await world.pay(10_000, merchant="Chai Point", key="chai")).json()
+    other = (await world.pay(10_000, merchant="Chai Corner", key="chai")).json()
     assert other["decision"] == "allow"  # different merchant
     world.clock.advance(minutes=15)
     edge = (await world.pay(6_000, key="snack-at-15")).json()
@@ -113,7 +113,7 @@ async def test_approval_after_midnight_counts_the_new_days_spend_in_full(world):
     assert big["decision"] == "needs_approval"
     world.clock.advance(minutes=12)  # 00:02 IST: a new day
     for key in ("chai-1", "chai-2"):  # ₹280 of the new day's ₹300 is now held
-        await world.pay(14_000, merchant="Chai Point", key=key)
+        await world.pay(14_000, merchant="Chai Corner", key=key)
     world.clock.advance(minutes=1)
     r = await world.admin("POST", f"/admin/approvals/{big['approval']['id']}/approve")
     assert r.json()["state"] == "rejected"  # ₹280 + ₹200 > ₹300 today

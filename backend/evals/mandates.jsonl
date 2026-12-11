@@ -21,7 +21,7 @@
 {"id": "m21", "text": "Spend up to ₹2,000 a month on electronics. Any purchase above ₹1,500 needs approval.", "expected": {"budget": {"amount_paise": 200000, "period": "month", "categories": ["electronics"]}, "approval_threshold_paise": 150000}, "assumed": [], "tags": ["simple"]}
 {"id": "m22", "text": "Daily cap of ₹50 for food.", "expected": {"budget": {"amount_paise": 5000, "period": "day", "categories": ["food"]}}, "assumed": [], "tags": ["simple"]}
 {"id": "m23", "text": "Max ₹300 per payment; ask me for anything above ₹100.", "expected": {"per_txn_max_paise": 30000, "approval_threshold_paise": 10000}, "assumed": [], "tags": ["simple"]}
-{"id": "m24", "text": "₹400 a week, never pay Chai Point.", "expected": {"budget": {"amount_paise": 40000, "period": "week"}, "merchants": {"deny_ids": [2]}}, "assumed": [], "tags": ["simple", "merchant_deny"]}
+{"id": "m24", "text": "₹400 a week, never pay Chai Corner.", "expected": {"budget": {"amount_paise": 40000, "period": "week"}, "merchants": {"deny_ids": [2]}}, "assumed": [], "tags": ["simple", "merchant_deny"]}
 {"id": "m25", "text": "Monthly limit of ₹10,000, no payment over ₹3,000.", "expected": {"budget": {"amount_paise": 1000000, "period": "month"}, "per_txn_max_paise": 300000}, "assumed": [], "tags": ["simple"]}
 {"id": "m26", "text": "Food only, up to ₹350 a week.", "expected": {"budget": {"amount_paise": 35000, "period": "week", "categories": ["food"]}}, "assumed": [], "tags": ["simple"]}
 {"id": "m27", "text": "Only between 8am and 10pm, up to ₹600 a day.", "expected": {"budget": {"amount_paise": 60000, "period": "day"}, "time_windows": {"deny": [{"from": "22:00", "to": "08:00"}]}}, "assumed": [], "tags": ["simple", "time_window"]}

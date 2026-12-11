@@ -4,7 +4,8 @@
  *
  * Owner steps are clicks; the agent's payments are plain HTTP with its token (as in
  * demo.spec.ts). The policy has no night-time window, so this runs at any hour. Needs
- * `make dev` and `make ui`. Screenshots 10 and 11 go to docs/screenshots/.
+ * `make dev` and `make ui` (or the production stack: E2E_BASE_URL=http://127.0.0.1 and
+ * AGENTPAY_ADMIN_KEY from .env.prod). Screenshots 10 and 11 go to docs/screenshots/.
  */
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
@@ -49,9 +50,10 @@ test("owner turns on auto-approve; a routine payment is approved by the model", 
     const merchants = await (await api.get("/v1/merchants", { headers: { Authorization: `Bearer ${token}` } })).json();
     const snack = merchants.items.find((m: { name: string }) => m.name === "SnackKart").id;
 
-    // History: the owner has approved routine SnackKart orders before.
+    // History: the owner has approved routine SnackKart orders before. Amounts are chosen so a
+    // fresh ₹1,000 demo wallet covers the whole spec (3 × ₹160 + ₹170 + ₹300 held + ₹170).
     for (let i = 0; i < 3; i++) {
-      const p = await pay(api, token, snack, 18_000);
+      const p = await pay(api, token, snack, 16_000);
       expect(p.state).toBe("pending_approval");
       await api.post(`/admin/approvals/${p.approval!.id}/approve`, { headers: ADMIN });
     }
@@ -83,7 +85,9 @@ test("owner turns on auto-approve; a routine payment is approved by the model", 
     await expect(notes.filter({ hasText: /above the cap/ }).first()).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/11-auto-approved.png`, fullPage: false });
 
-    // 5. Off again: the next payment goes to the owner.
+    // 5. The owner rejects the ₹300 (its hold is released), then turns auto-approve off:
+    //    the next payment goes to the owner again.
+    await api.post(`/admin/approvals/${big.approval!.id}/reject`, { headers: ADMIN });
     await page.getByRole("tab", { name: "Agents" }).click();
     await card.getByRole("radio", { name: "Off" }).check();
     await card.getByRole("button", { name: `Save auto-approve for agent ${agent.agent_id}` }).click();

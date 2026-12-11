@@ -243,7 +243,7 @@ async def test_revoked_token_makes_the_next_tool_call_fail(mcp, world):
 async def test_list_recent_payments_is_own_only_newest_first_and_limited(mcp, world):
     first = await pay(mcp, world, 1_000, "order-list-0001")
     world.clock.advance(minutes=16)  # unrelated purchases, not a split
-    second = await pay(mcp, world, 2_000, "order-list-0002", merchant="Chai Point")
+    second = await pay(mcp, world, 2_000, "order-list-0002", merchant="Chai Corner")
 
     r = await world.admin("POST", "/admin/agents", json={"user_id": world.user_id, "name": "other"})
     async with (
@@ -262,7 +262,7 @@ async def test_list_recent_payments_is_own_only_newest_first_and_limited(mcp, wo
 
 async def test_merchants_and_catalogue(mcp, world):
     merchants = {m["name"]: m for m in (await ok(mcp, "list_merchants"))["items"]}
-    assert set(merchants) == {"SnackKart", "Chai Point", "Roadside Rolls", "GadgetHub"}
+    assert set(merchants) == {"SnackKart", "Chai Corner", "Roadside Rolls", "GadgetHub"}
     assert merchants["SnackKart"]["verified"] and merchants["SnackKart"]["has_catalogue"]
     cat = await ok(mcp, "get_catalogue", merchant_id=world.merchants["SnackKart"])
     prices = {i["sku"]: i["price_paise"] for i in cat["items"]}

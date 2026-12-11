@@ -10,7 +10,8 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   use: {
-    baseURL: "http://127.0.0.1:5173",
+    // E2E_BASE_URL: run the same specs against the production stack (make prod-up), e.g. http://127.0.0.1
+    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:5173",
     headless: true,
     viewport: { width: 1280, height: 900 },
   },

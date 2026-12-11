@@ -272,6 +272,18 @@ Decided 2026-12-10 (details in DESIGN.md D8.x):
 ### Phase 9 — Ship (1 day)
 Deploy (Docker Compose on a free VM), README with architecture diagram, measured metrics,
 a 2-minute demo video and the threat model.
+Decided 2026-12-11 (details in DESIGN.md D9.x):
+- **(A)** Two images (API; dashboard + Caddy). Caddy does HTTPS and is the only service with
+  published ports. `docker-compose.prod.yml` has its own project name and `.env.prod`.
+- **(B)** Host: Oracle Cloud Always Free VM (GCP e2-micro fallback), `<ip>.sslip.io` hostname,
+  `deploy/deploy.sh`. Daily anchors pushed to a separate public repo by cron.
+- **(C)** The admin key stays private: no public demo key. Visitors get the README, the video and
+  `/public/anchors`.
+- **(D)** Demo merchant "Chai Point" renamed "Chai Corner" (no real brand names in the demo).
+- **(E)** Decision latency measured by `backend/scripts/bench_decisions.py` (engine only, and the full
+  request); the README shows the range across runs.
+- **(F)** The demo video is recorded by Playwright with captions; Hatim adds the voice
+  (`docs/DEMO_SCRIPT.md`). The Phase 8 precision target of 90% is confirmed.
 
 ## 10. Metrics to measure and put in the README
 - Duplicate-request safety: N parallel duplicates → exactly 1 posting

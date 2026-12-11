@@ -29,7 +29,7 @@ from app.policy.model import Budget, MerchantRules, Policy, TimeWindow
 EVALS = Path(__file__).resolve().parent.parent / "evals"
 MERCHANTS = [
     MerchantInfo(1, "SnackKart", "food"),
-    MerchantInfo(2, "Chai Point", "food"),
+    MerchantInfo(2, "Chai Corner", "food"),
     MerchantInfo(3, "Roadside Rolls", "food"),
     MerchantInfo(4, "GadgetHub", "electronics"),
 ]

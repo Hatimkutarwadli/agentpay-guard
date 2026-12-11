@@ -112,7 +112,7 @@ async def test_replayed_request_includes_execution(world):
     assert again["state"] == "settled" and again["execution"]["status"] == "succeeded"
 
 
-@pytest.mark.parametrize("name", ["SnackKart", "Chai Point", "Dosa & Co.", "Ravi's-Store"])
+@pytest.mark.parametrize("name", ["SnackKart", "Chai Corner", "Dosa & Co.", "Ravi's-Store"])
 def test_plain_merchant_names_are_allowed(name):
     assert validate_merchant_name(name) == name
 

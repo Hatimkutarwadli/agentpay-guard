@@ -162,7 +162,7 @@ async def test_never_sees_blocked_or_allowed_payments(world):
     allowed = await pay(world, 10_000)  # under the approval threshold
     assert allowed["state"] == "authorized" and allowed["approval"] is None
     world.clock.advance(hours=4)  # 01:00: inside the night-time block
-    night = await pay(world, 20_000, merchant="Chai Point")
+    night = await pay(world, 20_000, merchant="Chai Corner")
     assert night["state"] == "blocked"
     assert model.seen == []
 

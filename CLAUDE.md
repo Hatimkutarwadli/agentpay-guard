@@ -87,5 +87,9 @@ via winget. If a fresh shell can't find them, add `%LOCALAPPDATA%\Microsoft\WinG
 - `make ingest` — chunk + embed `backend/corpus` into the dev DB (only changed chunks are re-embedded)
 - `make eval-explainer` — 30-question Explainer eval on Gemini (after `make ingest`); add `--report-only`
   via `cd backend && uv run python -m app.explainer.eval_run --report-only --threshold X` to re-score
+- `make prod-up` / `prod-seed` / `prod-logs` / `prod-down` — production stack (Caddy + API + DB + Redis) from
+  `docker-compose.prod.yml`, using the gitignored `.env.prod`; deploy steps in `docs/DEPLOY.md`
+- `make demo-video` — re-record the demo video (Playwright; see `docs/DEMO_SCRIPT.md`)
+- Decision latency benchmark: `uv run python scripts/bench_decisions.py` in `backend/` (wipes the TEST DB)
 - Fast feedback on this laptop: run the suite in a Linux container (Windows Python is slowed down by
   antivirus scanning). See the docker command in `docs/PROGRESS.md`.
